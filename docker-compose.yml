@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: secu_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: secu_db
+      POSTGRES_USER: PROYECTO
+      POSTGRES_PASSWORD: Proyecto2026!
+    ports:
+      - "5432:5432"
+    volumes:
+      - secu_postgres_data:/var/lib/postgresql/data
+      - ./docker-init:/docker-entrypoint-initdb.d
+    networks:
+      - secu_network
+
+networks:
+  secu_network:
+    driver: bridge
+
+volumes:
+  secu_postgres_data:
