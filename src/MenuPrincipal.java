@@ -5,7 +5,7 @@ import java.awt.event.ActionListener;
 
 public class MenuPrincipal extends JFrame implements ActionListener {
 
-    private final JButton btnCerrarSesion;
+    private JButton btnCerrarSesion;
 
     public MenuPrincipal(Usuario usuario) {
         setTitle("SECU - Menú principal");
@@ -19,7 +19,10 @@ public class MenuPrincipal extends JFrame implements ActionListener {
 
         // Las opciones cambian según el rol
         if (usuario.getRol().equals("Administrador")) {
-            add(new JButton("Gestión de usuarios"));
+            JButton btnGestionUsuarios = new JButton("Gestión de usuarios");
+            btnGestionUsuarios.addActionListener(e -> new GestionUsuariosVentana().setVisible(true));
+            add(btnGestionUsuarios);
+
             add(new JButton("Gestión de postulaciones"));
             add(new JButton("Asignar evaluadores"));
         } else {
