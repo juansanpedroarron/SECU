@@ -1,6 +1,8 @@
 import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.sql.SQLException;
+import java.util.List;
 
 public class GestionUsuariosVentana extends JFrame {
 
@@ -24,11 +26,25 @@ public class GestionUsuariosVentana extends JFrame {
         actualizarTabla();
     }
 
-    // Trae los usuarios desde la base de datos y los muestra en la tabla.
+    // Trae la lista de usuarios (List<Usuario>) desde el DAO y arma la tabla visual con ella.
     // Es público para que CrearUsuarioVentana pueda llamarlo después de crear un usuario.
     public void actualizarTabla() {
         try {
-            tablaUsuarios.setModel(usuarioDAO.listarTodos());
+            List<Usuario> usuarios = usuarioDAO.listarTodos();
+
+            String[] columnas = {"CI", "Nombre", "Apellido", "Correo", "Rol", "Estado"};
+            DefaultTableModel modelo = new DefaultTableModel(columnas, 0);
+
+            for (Usuario u : usuarios) {
+                Object[] fila = {
+                        u.getCi(), u.getNombre(), u.getApellido(),
+                        u.getCorreo(), u.getRol(), u.getEstado()
+                };
+                modelo.addRow(fila);
+            }
+
+            tablaUsuarios.setModel(modelo);
+
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this,
                     "No se pudo cargar la lista de usuarios.\n¿Está Docker corriendo?");

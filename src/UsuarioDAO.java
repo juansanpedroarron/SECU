@@ -2,7 +2,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import javax.swing.table.DefaultTableModel;
+import java.util.ArrayList;
+import java.util.List;
 
 // Patrón DAO: esta clase es la única que hace consultas a la tabla Usuario.
 // Las ventanas no tocan la base de datos, le piden los datos a esta clase.
@@ -13,7 +14,7 @@ public class UsuarioDAO {
     public Usuario autenticar(String correo, String contrasenia) throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
 
-        String sql = "SELECT nombre, apellido, rol FROM \"Usuario\" "
+        String sql = "SELECT ci, correo, nombre, apellido, rol, estado FROM \"Usuario\" "
                 + "WHERE correo = ? AND contrasenia = ? AND estado = 'Activo'";
         PreparedStatement ps = con.prepareStatement(sql);
         ps.setString(1, correo);
@@ -21,37 +22,38 @@ public class UsuarioDAO {
         ResultSet rs = ps.executeQuery();
 
         if (rs.next()) {
-            return new Usuario(rs.getString("nombre"),
+            return new Usuario(
+                    rs.getString("ci"),
+                    rs.getString("correo"),
+                    rs.getString("nombre"),
                     rs.getString("apellido"),
-                    rs.getString("rol"));
+                    rs.getString("rol"),
+                    rs.getString("estado"));
         }
         return null;
     }
 
-    // Arma un modelo de tabla con todos los usuarios, para mostrarlo en un JTable
-    public DefaultTableModel listarTodos() throws SQLException {
+    // Devuelve todos los usuarios de la base de datos como una lista de objetos Usuario.
+    // Quien la use (la ventana) decide cómo mostrarla; el DAO no arma nada visual.
+    public List<Usuario> listarTodos() throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
 
-        String sql = "SELECT ci, nombre, apellido, correo, rol, estado "
+        String sql = "SELECT ci, correo, nombre, apellido, rol, estado "
                 + "FROM \"Usuario\" ORDER BY apellido, nombre";
         PreparedStatement ps = con.prepareStatement(sql);
         ResultSet rs = ps.executeQuery();
 
-        String[] columnas = {"CI", "Nombre", "Apellido", "Correo", "Rol", "Estado"};
-        DefaultTableModel modelo = new DefaultTableModel(columnas, 0);
-
+        List<Usuario> usuarios = new ArrayList<>();
         while (rs.next()) {
-            Object[] fila = {
+            usuarios.add(new Usuario(
                     rs.getString("ci"),
+                    rs.getString("correo"),
                     rs.getString("nombre"),
                     rs.getString("apellido"),
-                    rs.getString("correo"),
                     rs.getString("rol"),
-                    rs.getString("estado")
-            };
-            modelo.addRow(fila);
+                    rs.getString("estado")));
         }
-        return modelo;
+        return usuarios;
     }
 
     // Crea un usuario nuevo: inserta en Usuario y, según el rol, crea también
