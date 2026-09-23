@@ -49,8 +49,16 @@ public class LoginVentana extends JFrame implements ActionListener {
 
             // 3. Si devolvió un usuario, los datos son correctos
             if (usuario != null) {
-                new MenuPrincipal(usuario).setVisible(true);
+                // Si la tabla requiere cambio de contraseña esta en verdadero (clave temporal generada por el sistema)
+                if (usuario.isRequiereCambioClave()) {
+                    JOptionPane.showMessageDialog(this,
+                            "Ingresaste con una contraseña temporal.\nDebes definir una contraseña nueva para continuar.");
+                    new CambiarContraseniaVentana(usuario).setVisible(true);
+                } else {
+                    new MenuPrincipal(usuario).setVisible(true);
+                }
                 dispose(); // cierra la ventana de login
+
             } else {
                 JOptionPane.showMessageDialog(this, "Credenciales inválidas o usuario inactivo.");
                 txtContrasenia.setText("");
