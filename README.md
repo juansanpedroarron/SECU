@@ -5,14 +5,14 @@
 
 ---
 
-##Descripción del Proyecto
+## Descripción del Proyecto
 **SECU** es una plataforma de software diseñada para centralizar, auditar y optimizar el proceso de gestión, postulación y evaluación de becas académicas de la Dirección de Investigación y Desarrollo (DI+D) de la Universidad Tecnológica (UTEC).
 
 Sustituye flujos manuales y dispersos mediante un circuito digital unificado con persistencia transaccional en PostgreSQL, lógica de negocio orientada a objetos en Java y control de calidad basado en pruebas formales.
 
 ---
 
-##Integrantes y Roles
+## Integrantes y Roles
 * **Steven Cecilia:** Especialista en Base de Datos (DBA)
 * **Juan San Pedro:** Desarrollador de Programación Líder (Java Developer)
 * **Jorge Pedreira:** Desarrollador de Programación de Apoyo (Java Developer)
@@ -62,78 +62,5 @@ Sustituye flujos manuales y dispersos mediante un circuito digital unificado con
 
 1. Iniciar **Docker Desktop**.
 2. Desde la terminal en la raíz del proyecto, ejecutar:
-      docker compose up -d
-Acceso opcional a pgAdmin Web:
-URL: http://localhost:5050
-Usuario pgAdmin: admin@anglo.com | Clave: admin
-(Nota: Para conectar pgAdmin con el contenedor PostgreSQL dentro de la red Docker, usar como Host name: secu_postgres).
-Opción B: Configuración Manual Local (Sin Docker / Fallback)
-Si no se utiliza Docker, ejecutar los siguientes comandos SQL en la consola de PostgreSQL (psql o pgAdmin local con usuario postgres) para preparar el entorno antes de correr las tablas:
--- 1. Crear la base de datos de la aplicación
-CREATE DATABASE secu_db;
-
--- 2. Crear el usuario/rol dedicado
-CREATE USER "PROYECTO" WITH PASSWORD 'Proyecto2026!';
-
--- 3. Otorgar permisos administrativos sobre la base
-GRANT ALL PRIVILEGES ON DATABASE secu_db TO "PROYECTO";
-ALTER USER "PROYECTO" CREATEDB;
-
-Inicialización y Estandarización de Datos (Mandatorio)
-Independientemente de si se utiliza Docker o instalación local, ejecute el script oficial de consolidación sobre la base secu_db:
-Ubicación del script: sql/01-init-secu.sql
-Este script realiza de forma automatizada e idempotente:
-Recreación limpia del esquema (DROP SCHEMA IF EXISTS "PROYECTO" CASCADE; CREATE SCHEMA "PROYECTO";).
-Creación de las 24 tablas en Tercera Forma Normal (3FN), restricciones CHECK, UNIQUE e índices.
-Creación de la columna requiere_cambio_clave en "Usuario".
-Carga del usuario Administrador inicial y catálogos completos (11 tipos de doc, 8 departamentos académicos, 4 sedes, 6 secciones de rúbrica y 16 criterios).
-Credenciales por Defecto del Sistema (CU01)
-Rol
-Correo Electrónico
-Contraseña
-Estado
-Primer Ingreso
-Administrador SECU
-admin@secu.edu.uy
-Proyecto2026!
-Activo
-Ingreso directo (requiere_cambio_clave = FALSE)
-Usuario Nuevo (Alta CU03)
-Correo del usuario
-Clave temporal generada (8 chars)
-Activo
-Exige cambio obligatorio (requiere_cambio_clave = TRUE)
-Patrones de Diseño e Implementación Técnica
-Patrón
-Clase / Interfaz Participante
-Ubicación / Paquete
-Funcionalidad y Uso Concreto
-Singleton
-ConexionBD
-com.secu.persistencia
-Garantiza una única instancia de conexión JDBC compartida hacia PostgreSQL, evitando la apertura innecesaria de múltiples sockets de red.
-Factory Method
-PerfilUsuarioFactory, PerfilUsuarioDAO
-com.secu.persistencia.factory
-Instancia dinámicamente el DAO especializado del perfil (AdministradorDAO o EvaluadorExternoDAO) según el rol asignado durante el alta de usuario (CU03).
-DAO (Data Access Object)
-UsuarioDAO, AdministradorDAO, EvaluadorExternoDAO
-com.secu.persistencia.dao
-Desacopla la lógica de interfaz (Swing) de las sentencias SQL. Traduce los ResultSet en objetos del dominio Usuario.
-Proxy
-SeguridadProxy / Interceptor
-com.secu.seguridad
-Intercepta el acceso a recursos protegidos y operaciones críticas, verificando que la sesión esté activa y que el rol tenga permisos antes de delegar la ejecución.
-Cifrado de Contraseñas (Seguridad)
-Las contraseñas nunca se persisten en texto plano. La clase UsuarioDAO utiliza el algoritmo SHA-256 (hashPassword()) para convertir la clave ingresada en un digest de 64 caracteres hexadecimales antes de interactuar con la base de datos.
-Compilación y Ejecución de la Aplicación
-Verificar dependencias y compilar:
-mvn clean compile
-Ejecutar la aplicación (Ventana Principal de Login):
-mvn exec:java -Dexec.mainClass="LoginVentana"
-Ejecutar Pruebas Unitarias:
-mvn test
-Estrategia de Ramas en Git (Git Flow)
-main: Código estable y probado para entregas oficiales.
-develop: Rama principal de integración continua.
-feature/nombre-funcionalidad: Ramas auxiliares para el desarrollo individual de cada caso de uso (ej. feature/cambio-contrasenia-cu01).
+   ```bash
+   docker compose up -d
