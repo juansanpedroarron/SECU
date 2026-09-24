@@ -1,45 +1,28 @@
 -- =============================================================================
 -- PROYECTO DESARROLLO - SECU (Sistema de Evaluación de Convocatorias UTEC)
 -- Grupo 10: ANGLO Deploy
--- Script DDL de creación de Esquema, Tablas, Restricciones e Índices
--- Motor: PostgreSQL 16+ | Esquema de trabajo: PROYECTO
+--
+-- SCRIPT CONSOLIDADO DE INICIALIZACIÓN COMPLETA DE BASE DE DATOS (v2.0)
+-- Incluye:
+--   1. Recreación limpia del esquema "PROYECTO" (DROP SCHEMA CASCADE)
+--   2. Estructura DDL en 3FN de todas las tablas con restricciones e índices
+--   3. Columna 'requiere_cambio_clave' (CU01 / primer ingreso)
+--   4. Catálogos enriquecidos (11 tipos de doc, 8 Deptos, 6 Secciones Rubrica 100%, 16 Criterios)
+--   5. Usuario Administrador Inicial autenticable (con Hash SHA-256)
+--
+-- Motor: PostgreSQL 16+ | Esquema: PROYECTO
 -- =============================================================================
 
--- 1. Creación e inicialización del esquema de trabajo
-CREATE SCHEMA IF NOT EXISTS "PROYECTO";
+-- 1. RECREACIÓN LIMPIA DEL ESQUEMA DE TRABAJO
+DROP SCHEMA IF EXISTS "PROYECTO" CASCADE;
+CREATE SCHEMA "PROYECTO";
 SET search_path TO "PROYECTO";
 
--- Limpieza de tablas previas (para re-ejecución limpia)
-DROP TABLE IF EXISTS "PROYECTO"."EvaluacionCriterio" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Criterio" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."SeccionRubrica" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Evaluacion" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."EvaluadorExternoPostulacion" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."DocumentoAdjunto" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."TutorUtecPostulacion" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."TutorUtec" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Postulacion" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Formacion" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Posgrado" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Carrera" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Institucion" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."CelularesPostulante" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Postulante" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."DocumentoTipoConvocatoria" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."DocumentoTipo" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Convocatoria" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."DeptoAcademico" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Sede" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."EvaluadorExterno" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Administrador" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."TelefonosUsuario" CASCADE;
-DROP TABLE IF EXISTS "PROYECTO"."Usuario" CASCADE;
-
 -- =============================================================================
--- TABLAS DEL MÓDULO DE USUARIOS Y ACCESOS
+-- MÓDULO 1: USUARIOS, ACCESOS Y PERFILES
 -- =============================================================================
 
--- Tabla: Usuario
+-- Tabla: Usuario (con control de primer ingreso y Hash SHA-256)
 CREATE TABLE "PROYECTO"."Usuario" (
     id_usuario BIGSERIAL PRIMARY KEY,
     ci VARCHAR(20) NOT NULL CONSTRAINT uk_usuario_ci UNIQUE,
@@ -51,7 +34,8 @@ CREATE TABLE "PROYECTO"."Usuario" (
     calle VARCHAR(100),
     numero_domicilio VARCHAR(20),
     rol VARCHAR(50) NOT NULL CONSTRAINT chk_usuario_rol CHECK (rol IN ('Administrador', 'Evaluador externo')),
-    estado VARCHAR(20) NOT NULL DEFAULT 'Activo' CONSTRAINT chk_usuario_estado CHECK (estado IN ('Activo', 'Inactivo'))
+    estado VARCHAR(20) NOT NULL DEFAULT 'Activo' CONSTRAINT chk_usuario_estado CHECK (estado IN ('Activo', 'Inactivo')),
+    requiere_cambio_clave BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- Tabla: TelefonosUsuario
@@ -72,7 +56,7 @@ CREATE TABLE "PROYECTO"."EvaluadorExterno" (
 );
 
 -- =============================================================================
--- TABLAS CATÁLOGOS INSTITUCIONALES Y CONVOCATORIA
+-- MÓDULO 2: CATÁLOGOS INSTITUCIONALES Y CONVOCATORIAS
 -- =============================================================================
 
 -- Tabla: Sede
@@ -117,7 +101,7 @@ CREATE TABLE "PROYECTO"."DocumentoTipoConvocatoria" (
 );
 
 -- =============================================================================
--- TABLAS DE POSTULANTE Y FORMACIÓN ACADÉMICA
+-- MÓDULO 3: POSTULANTE, FORMACIÓN Y ORGANIZACIÓN
 -- =============================================================================
 
 -- Tabla: Postulante
@@ -167,7 +151,7 @@ CREATE TABLE "PROYECTO"."Posgrado" (
     nombre_posgrado VARCHAR(150) NOT NULL
 );
 
--- Tabla: Formacion (Académica del Postulante)
+-- Tabla: Formacion
 CREATE TABLE "PROYECTO"."Formacion" (
     id_postulante BIGINT PRIMARY KEY REFERENCES "PROYECTO"."Postulante"(id_postulante) ON DELETE CASCADE,
     id_carrera INT REFERENCES "PROYECTO"."Carrera"(id_carrera),
@@ -175,7 +159,7 @@ CREATE TABLE "PROYECTO"."Formacion" (
 );
 
 -- =============================================================================
--- TABLAS DEL PROCESO DE POSTULACIÓN Y TUTORÍA
+-- MÓDULO 4: PROCESO DE POSTULACIÓN, TUTORÍAS Y ADJUNTOS
 -- =============================================================================
 
 -- Tabla: Postulacion
@@ -225,10 +209,10 @@ CREATE TABLE "PROYECTO"."DocumentoAdjunto" (
 );
 
 -- =============================================================================
--- TABLAS DEL PROCESO DE EVALUACIÓN Y RÚBRICA
+-- MÓDULO 5: EVALUACIÓN Y RÚBRICA PONDERADA
 -- =============================================================================
 
--- Tabla Intermedia: EvaluadorExternoPostulacion (Asignación de Evaluadores)
+-- Tabla Intermedia: EvaluadorExternoPostulacion
 CREATE TABLE "PROYECTO"."EvaluadorExternoPostulacion" (
     id_evaluador_ex BIGINT NOT NULL REFERENCES "PROYECTO"."EvaluadorExterno"(id_evaluador_ex),
     id_postulacion BIGINT NOT NULL REFERENCES "PROYECTO"."Postulacion"(id_postulacion) ON DELETE CASCADE,
@@ -270,7 +254,7 @@ CREATE TABLE "PROYECTO"."EvaluacionCriterio" (
 );
 
 -- =============================================================================
--- ÍNDICES PARA OPTIMIZACIÓN DE CONSULTAS Y BÚSQUEDAS
+-- ÍNDICES DE RENDIMIENTO Y BÚSQUEDA
 -- =============================================================================
 
 CREATE INDEX idx_usuario_correo ON "PROYECTO"."Usuario"(correo);
@@ -283,24 +267,28 @@ CREATE INDEX idx_evaluacion_postulacion ON "PROYECTO"."Evaluacion"(id_postulacio
 CREATE INDEX idx_documento_postulacion ON "PROYECTO"."DocumentoAdjunto"(id_postulacion);
 
 -- =============================================================================
--- INSERCIÓN DE DATOS HARDCODE (CATÁLOGOS E INICIALIZACIÓN)
+-- CARGA DE DATOS INICIALES Y CATÁLOGOS PROPUESTOS
 -- =============================================================================
 
--- Sedes UTEC
+-- 1. Sedes Institucionales UTEC (CU05)
 INSERT INTO "PROYECTO"."Sede" (nombre_sede) VALUES
 ('Centro-Sur'),
 ('Este'),
 ('Norte'),
 ('Suroeste');
 
--- Departamentos Académicos
+-- 2. Departamentos Académicos de UTEC (CU05 - Lista ampliada de 8 áreas)
 INSERT INTO "PROYECTO"."DeptoAcademico" (nombre_dep) VALUES
 ('Departamento de Innovación y Emprendimiento'),
 ('Departamento de Tecnologías de la Información'),
 ('Departamento de Energías Renovables'),
-('Departamento de Procesos Industriales');
+('Departamento de Procesos Industriales'),
+('Departamento de Ciencias Agrarias y Agroambientales'),
+('Departamento de Ciencia y Tecnología de Alimentos'),
+('Departamento de Logística y Transporte'),
+('Departamento de Ciencias Básicas');
 
--- Tipos de Documentos Requeridos (CU06)
+-- 3. Tipos de Documentos Requeridos y Opcionales (CU06 - 11 Tipos)
 INSERT INTO "PROYECTO"."DocumentoTipo" (nombre_tipo_doc) VALUES
 ('Plan de trabajo'),
 ('Presupuesto'),
@@ -309,31 +297,61 @@ INSERT INTO "PROYECTO"."DocumentoTipo" (nombre_tipo_doc) VALUES
 ('CVuy del postulante'),
 ('CVuy del tutor'),
 ('Carta aval del tutor'),
-('Carta de motivación');
+('Carta de motivación'),
+('Escolaridad de posgrado'),
+('CVuy del co-tutor'),
+('Otros documentos adicionales');
 
--- Secciones de la Rúbrica de Evaluación (CU09)
+-- 4. Secciones de la Rúbrica de Evaluación (CU09 - Suma de pesos = 100.00%)
 INSERT INTO "PROYECTO"."SeccionRubrica" (nombre_seccion, peso) VALUES
-('Antecedentes del postulante', 20.00),
-('Antecedentes del tutor y grupo receptor', 20.00),
-('Descripción del plan de trabajo', 25.00),
-('Cronograma de actividades', 15.00),
-('Aporte al desarrollo del postulante', 10.00),
-('Aporte al grupo receptor', 10.00);
+('Antecedentes del postulante',             20.00),
+('Antecedentes del tutor y grupo receptor', 15.00),
+('Descripción del plan de trabajo',         30.00),
+('Cronograma de actividades',               10.00),
+('Aporte al desarrollo del postulante',     15.00),
+('Aporte al grupo receptor',                10.00);
 
--- Criterios por Sección
+-- 5. Criterios de Evaluación por Sección (CU09 - 16 Criterios preconfigurados)
 INSERT INTO "PROYECTO"."Criterio" (id_seccion_rubrica, nombre_criterio) VALUES
-(1, 'Mérito académico y escolaridad de grado/posgrado'),
-(1, 'Calidad de antecedentes y producciones previas en CVuy'),
-(2, 'Trayectoria y producción científica reciente del tutor'),
-(2, 'Capacidad y fortaleza del grupo de investigación receptor'),
-(3, 'Claridad, rigor metodológico y viabilidad del plan propuesto'),
-(3, 'Innovación e impacto de la propuesta de investigación'),
-(4, 'Coherencia y distribución temporal de hitos y actividades'),
-(5, 'Contribución a la formación académica del becario'),
-(6, 'Impacto directo en las líneas de investigación del grupo receptor');
+-- Sección 1: Antecedentes del postulante (id_seccion_rubrica = 1)
+(1, 'Formación académica previa y escolaridad'),
+(1, 'Producción académica y publicaciones en CVuy'),
+(1, 'Experiencia previa en proyectos de investigación'),
 
--- Usuario Administrador Inicial
-INSERT INTO "PROYECTO"."Usuario" (ci, correo, contrasenia, nombre, apellido, nacionalidad, rol, estado) VALUES
-('12345678', 'admin@secu.edu.uy', 'Proyecto2026!', 'Administrador', 'SECU', 'Uruguaya', 'Administrador', 'Activo');
+-- Sección 2: Antecedentes del tutor y grupo receptor (id_seccion_rubrica = 2)
+(2, 'Trayectoria académica y científica reciente del tutor'),
+(2, 'Capacidad y fortaleza del grupo receptor'),
+(2, 'Pertinencia del área de acogida e investigación'),
+
+-- Sección 3: Descripción del plan de trabajo (id_seccion_rubrica = 3)
+(3, 'Claridad y precisión de los objetivos del proyecto'),
+(3, 'Solidez, rigor metodológico y viabilidad técnica'),
+(3, 'Originalidad e innovación de la propuesta'),
+(3, 'Pertinencia e impacto de los resultados esperados'),
+
+-- Sección 4: Cronograma de actividades (id_seccion_rubrica = 4)
+(4, 'Coherencia y distribución temporal de metas e hitos'),
+(4, 'Adecuación de los plazos solicitados con las actividades'),
+
+-- Sección 5: Aporte al desarrollo del postulante (id_seccion_rubrica = 5)
+(5, 'Impacto directo en la formación académica del becario'),
+(5, 'Proyección profesional y científica posterior'),
+
+-- Sección 6: Aporte al grupo receptor (id_seccion_rubrica = 6)
+(6, 'Contribución a la línea estratégica del grupo receptor'),
+(6, 'Transferencia efectiva de conocimiento e innovación');
+
+-- 6. Usuario Administrador Inicial (CU01 / CU03)
+-- Contraseña en texto plano: "Proyecto2026!"
+-- Almacenado como Hash SHA-256: "65eb43da2348d99aa77a0680ab927ce211cb8384891997c14c2fd125f39247d5"
+-- requiere_cambio_clave = FALSE para el admin inicial
+INSERT INTO "PROYECTO"."Usuario" 
+(ci, correo, contrasenia, nombre, apellido, nacionalidad, rol, estado, requiere_cambio_clave) 
+VALUES 
+('12345678', 'admin@secu.edu.uy', '65eb43da2348d99aa77a0680ab927ce211cb8384891997c14c2fd125f39247d5', 'Administrador', 'SECU', 'Uruguaya', 'Administrador', 'Activo', FALSE);
 
 INSERT INTO "PROYECTO"."Administrador" (id_administrador) VALUES (1);
+
+-- =============================================================================
+-- FIN DEL SCRIPT DE INICIALIZACIÓN
+-- =============================================================================
