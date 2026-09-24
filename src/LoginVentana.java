@@ -4,6 +4,11 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
 
+/**
+ * Ventana de inicio de sesión del sistema SECU.
+ * Permite autenticar a los usuarios mediante su correo y contraseña
+ * y redirigirlos a la funcionalidad correspondiente según su estado.
+ */
 public class LoginVentana extends JFrame implements ActionListener {
 
     private JTextField txtCorreo;
@@ -11,6 +16,11 @@ public class LoginVentana extends JFrame implements ActionListener {
     private JButton btnIngresar;
     private UsuarioDAO usuarioDAO = new UsuarioDAO();
 
+    /**
+     * Crea e inicializa la ventana de inicio de sesión.
+     * Configura los campos para el correo y la contraseña, así como
+     * el botón utilizado para iniciar el proceso de autenticación.
+     */
     public LoginVentana() {
         setTitle("SECU - Iniciar sesión");
         setSize(350, 180);
@@ -32,14 +42,22 @@ public class LoginVentana extends JFrame implements ActionListener {
         add(btnIngresar);
     }
 
-    // Se ejecuta cuando se hace clic en "Ingresar"
+    /**
+     * Procesa el intento de inicio de sesión realizado por el usuario.
+     * Valida que los campos obligatorios estén completos y delega
+     * la autenticación al objeto {@link UsuarioDAO}.
+     *
+     * @param e Evento generado al interactuar con el botón de ingreso.
+     */
+
+    @Override
     public void actionPerformed(ActionEvent e) {
         String correo = txtCorreo.getText().trim();
         String contrasenia = new String(txtContrasenia.getPassword());
 
-        // 1. Los dos campos son obligatorios
         if (correo.isEmpty() || contrasenia.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Completá el correo y la contraseña.");
+            JOptionPane.showMessageDialog(this,
+                    "Completá el correo y la contraseña.");
             return;
         }
 
@@ -49,7 +67,6 @@ public class LoginVentana extends JFrame implements ActionListener {
 
             // 3. Si devolvió un usuario, los datos son correctos
             if (usuario != null) {
-                // Si la tabla requiere cambio de contraseña esta en verdadero (clave temporal generada por el sistema)
                 if (usuario.isRequiereCambioClave()) {
                     JOptionPane.showMessageDialog(this,
                             "Ingresaste con una contraseña temporal.\nDebes definir una contraseña nueva para continuar.");
@@ -70,7 +87,11 @@ public class LoginVentana extends JFrame implements ActionListener {
         }
     }
 
-    // Desde acá arranca el programa
+    /**
+     * Inicia la aplicación mostrando la ventana de inicio de sesión.
+     *
+     * @param args Argumentos recibidos desde la línea de comandos.
+     */
     public static void main(String[] args) {
         new LoginVentana().setVisible(true);
     }

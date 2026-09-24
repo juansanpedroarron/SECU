@@ -4,11 +4,21 @@ import java.awt.*;
 import java.sql.SQLException;
 import java.util.List;
 
+/**
+ * Ventana de gestión de usuarios del sistema SECU.
+ * Permite visualizar los usuarios registrados y abrir la ventana
+ * para crear nuevos usuarios.
+ */
 public class GestionUsuariosVentana extends JFrame {
 
     private JTable tablaUsuarios;
     private UsuarioDAO usuarioDAO = new UsuarioDAO();
 
+    /**
+     * Crea e inicializa la ventana de gestión de usuarios.
+     * Configura la tabla, el botón para crear usuarios y la carga inicial
+     * de los usuarios registrados.
+     */
     public GestionUsuariosVentana() {
         setTitle("SECU - Gestión de usuarios");
         setSize(650, 380);
@@ -26,8 +36,13 @@ public class GestionUsuariosVentana extends JFrame {
         actualizarTabla();
     }
 
-    // Trae la lista de usuarios (List<Usuario>) desde el DAO y arma la tabla visual con ella.
-    // Es público para que CrearUsuarioVentana pueda llamarlo después de crear un usuario.
+    /**
+     * Actualiza la tabla con la información de los usuarios registrados.
+     * Consulta los datos mediante {@link UsuarioDAO} y reconstruye el modelo
+     * de la tabla para reflejar la información obtenida.
+     *
+     * @throws SQLException Si ocurre un error al consultar la base de datos.
+     */
     public void actualizarTabla() {
         try {
             List<Usuario> usuarios = usuarioDAO.listarTodos();

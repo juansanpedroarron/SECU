@@ -2,6 +2,10 @@ import javax.swing.*;
 import java.awt.*;
 import java.sql.SQLException;
 
+/**
+ * Ventana para registrar nuevos usuarios en el sistema.
+ * Permite ingresar los datos personales, de contacto y el rol del usuario.
+ */
 public class CrearUsuarioVentana extends JFrame {
 
     private JTextField txtNombre, txtApellido, txtCi, txtCorreo,
@@ -10,6 +14,12 @@ public class CrearUsuarioVentana extends JFrame {
     private UsuarioDAO usuarioDAO = new UsuarioDAO();
     private GestionUsuariosVentana ventanaLista; // para refrescar la tabla al terminar
 
+    /**
+     * Construye la ventana para crear un nuevo usuario.
+     *
+     * @param ventanaLista → Ventana de gestión de usuarios que se actualizará
+     *                     después de crear correctamente el usuario.
+     */
     public CrearUsuarioVentana(GestionUsuariosVentana ventanaLista) {
         this.ventanaLista = ventanaLista;
 
@@ -60,6 +70,11 @@ public class CrearUsuarioVentana extends JFrame {
         add(btnCancelar);
     }
 
+    /**
+     * Valida los datos ingresados y solicita la creación del usuario.
+     * Si el registro se crea correctamente, actualiza la tabla de usuarios
+     * y cierra la ventana.
+     */
     private void guardar() {
         String nombre = txtNombre.getText().trim();
         String apellido = txtApellido.getText().trim();

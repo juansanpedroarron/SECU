@@ -3,10 +3,21 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
+/**
+ * Ventana principal del sistema SECU.
+ * Muestra las opciones disponibles para el usuario según el rol
+ * con el que inició sesión y permite cerrar la sesión actual.
+ */
 public class MenuPrincipal extends JFrame implements ActionListener {
 
     private JButton btnCerrarSesion;
 
+    /**
+     * Crea e inicializa el menú principal para un usuario autenticado.
+     * Las opciones disponibles se determinan según el rol del usuario.
+     *
+     * @param usuario Usuario autenticado que accede al menú principal.
+     */
     public MenuPrincipal(Usuario usuario) {
         setTitle("SECU - Menú principal");
         setSize(400, 300);
@@ -34,7 +45,12 @@ public class MenuPrincipal extends JFrame implements ActionListener {
         add(btnCerrarSesion);
     }
 
-    // Se ejecuta al hacer clic en "Cerrar sesión"
+    /**
+     * Cierra la sesión actual y muestra nuevamente la ventana de inicio de sesión.
+     *
+     * @param e Evento generado al interactuar con el botón de cierre de sesión.
+     */
+    @Override
     public void actionPerformed(ActionEvent e) {
         new LoginVentana().setVisible(true);
         dispose();

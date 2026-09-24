@@ -2,9 +2,19 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
-// Crea la fila en la tabla EvaluadorExterno para un usuario ya creado
+/**
+ * Clase de acceso a datos (DAO) para el perfil de usuario Evaluador Externo.
+ * Gestiona la creación del perfil asociado a un usuario existente.
+ */
 public class EvaluadorExternoDAO implements PerfilUsuarioDAO {
 
+    /**
+     * Crea el perfil de Evaluador Externo para un usuario existente.
+     *
+     * @param con Conexión activa con la base de datos.
+     * @param idUsuario Identificador del usuario al que se asociará el perfil.
+     * @throws SQLException Si ocurre un error al preparar o ejecutar la consulta SQL.
+     */
     public void crearPerfil(Connection con, long idUsuario) throws SQLException {
         String sql = "INSERT INTO \"EvaluadorExterno\" (id_evaluador_ex) VALUES (?)";
         PreparedStatement ps = con.prepareStatement(sql);

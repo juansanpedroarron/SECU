@@ -2,12 +2,21 @@ import javax.swing.*;
 import java.awt.*;
 import java.sql.SQLException;
 
+/**
+ * Ventana que permite al usuario definir una nueva contraseña durante su primer ingreso.
+ * Valida la contraseña ingresada y actualiza las credenciales del usuario en la base de datos.
+ */
 public class CambiarContraseniaVentana extends JFrame {
     private JPasswordField txtNuevaClave;
     private JPasswordField txtConfirmarClave;
     private Usuario usuario;
     private UsuarioDAO usuarioDAO = new UsuarioDAO();
 
+    /**
+     * Construye la ventana para cambiar la contraseña del usuario.
+     *
+     * @param usuario → Usuario que está realizando el cambio de contraseña.
+     */
     public CambiarContraseniaVentana(Usuario usuario) {
         this.usuario = usuario;
 
@@ -40,6 +49,12 @@ public class CambiarContraseniaVentana extends JFrame {
         add(btnCancelar);
     }
 
+    /**
+     * Valida la nueva contraseña y solicita su actualización en la base de datos.
+     * Si la actualización es exitosa, dirige al usuario al menú principal.
+     *
+     * @throws SQLException Si ocurre un error durante la actualización de la contraseña.
+     */
     private void guardar() {
         String nuevaClave = new String(txtNuevaClave.getPassword()).trim();
         String confirmacion = new String(txtConfirmarClave.getPassword()).trim();

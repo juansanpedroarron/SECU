@@ -6,11 +6,26 @@ import java.util.ArrayList;
 import java.util.List;
 import java.security.MessageDigest;
 
-// Patrón DAO: esta clase centraliza todas las consultas a la tabla "Usuario"
+/**
+ * Patrón DAO:
+ * Clase de acceso a datos (DAO) para la entidad Usuario.
+ * Centraliza las operaciones de persistencia, autenticación y actualización
+ * de usuarios contra la base de datos PostgreSQL.
+ */
 public class UsuarioDAO {
 
-    // Devuelve el Usuario si el correo y la contraseña son correctos y el estado es 'Activo'.
-    // Si la autenticación falla, devuelve null.
+    /**
+     * Autentica a un usuario verificando su correo y contraseña.
+     * La contraseña recibida se convierte a SHA-256 antes de compararla
+     * con el valor almacenado en la base de datos.
+     *
+     * @param correo Correo electrónico registrado del usuario.
+     * @param contrasenia Contraseña ingresada por el usuario.
+     * @return Objeto {@link Usuario} autenticado si las credenciales son
+     *         correctas y el usuario está activo; {@code null} en caso contrario.
+     * @throws SQLException Si ocurre un error durante la conexión o consulta
+     *                      a la base de datos.
+     */
     public Usuario autenticar(String correo, String contrasenia) throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
 
@@ -42,7 +57,12 @@ public class UsuarioDAO {
         return null;
     }
 
-    // Devuelve todos los usuarios registrados ordenados por apellido y nombre
+    /**
+     * Obtiene todos los usuarios registrados, ordenados por apellido y nombre.
+     *
+     * @return Lista de usuarios registrados en la base de datos.
+     * @throws SQLException Si ocurre un error durante la consulta a la base de datos.
+     */
     public List<Usuario> listarTodos() throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
 
@@ -69,9 +89,24 @@ public class UsuarioDAO {
         return usuarios;
     }
 
-    // Crea un nuevo usuario: inserta en Usuario con requiere_cambio_clave = TRUE
-    // y crea su perfil correspondiente (Administrador o EvaluadorExterno) vía Factory.
-    // Devuelve la contraseña temporal en texto plano para notificársela al usuario.
+    /**
+     * Crea un nuevo usuario y genera una contraseña temporal.
+     * La contraseña se almacena mediante su hash SHA-256 y el usuario queda
+     * marcado para realizar un cambio de contraseña en su primer acceso.
+     * Además, crea el perfil especializado correspondiente al rol indicado.
+     *
+     * @param ci                Cédula de identidad del usuario.
+     * @param correo            Correo electrónico del usuario.
+     * @param nombre            Nombre del usuario.
+     * @param apellido          Apellido del usuario.
+     * @param nacionalidad      Nacionalidad del usuario.
+     * @param calle             Calle del domicilio del usuario.
+     * @param numDomicilio      Número de domicilio del usuario.
+     * @param rol               Rol que tendrá el usuario dentro del sistema.
+     * @return Contraseña temporal generada para el nuevo usuario.
+     * @throws SQLException Si ocurre un error al crear el usuario o su perfil
+     *                      en la base de datos.
+     */
     public String crear(String ci, String correo, String nombre, String apellido,
                         String nacionalidad, String calle, String numDomicilio,
                         String rol) throws SQLException {
@@ -111,11 +146,20 @@ public class UsuarioDAO {
         PerfilUsuarioDAO perfilDAO = PerfilUsuarioFactory.crear(rol);
         perfilDAO.crearPerfil(con, idUsuario);
 
-        // Devolvemos la clave en texto plano para que el sistema la muestre en la alerta
         return contraseniaTemporal;
     }
 
-    // Actualiza la contraseña convirtiéndola a SHA-256 y apaga la bandera (requiere_cambio_clave = FALSE)
+    /**
+     * Actualiza la contraseña de un usuario y marca que ya no requiere
+     * realizar un cambio obligatorio de contraseña.
+     *
+     * @param ci Cédula de identidad del usuario.
+     * @param nuevaContrasenia Nueva contraseña que será almacenada mediante SHA-256.
+     * @return {@code true} si se actualizó la contraseña de algún usuario;
+     *         {@code false} si no se encontró un usuario con la cédula indicada.
+     * @throws SQLException Si ocurre un error al actualizar la contraseña
+     *                      en la base de datos.
+     */
     public boolean cambiarContrasenia(String ci, String nuevaContrasenia) throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
         String sql = "UPDATE \"Usuario\" SET contrasenia = ?, requiere_cambio_clave = FALSE WHERE ci = ?";
@@ -128,7 +172,11 @@ public class UsuarioDAO {
         }
     }
 
-    // Genera una contraseña temporal aleatoria de 8 caracteres
+    /**
+     * Genera una contraseña temporal aleatoria de ocho caracteres.
+     *
+     * @return Contraseña temporal generada.
+     */
     private String generarContraseniaTemporal() {
         String caracteres = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         StringBuilder sb = new StringBuilder();
@@ -139,7 +187,14 @@ public class UsuarioDAO {
         return sb.toString();
     }
 
-    // Convierte una cadena en texto plano a su representación Hash SHA-256 (64 caracteres)
+    /**
+     * Convierte una contraseña en texto plano a su representación
+     * hexadecimal mediante el algoritmo SHA-256.
+     *
+     * @param password Contraseña en texto plano que será convertida.
+     * @return Representación hexadecimal del hash SHA-256.
+     * @throws RuntimeException Si no está disponible el algoritmo SHA-256.
+     */
     private String hashPassword(String password) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");

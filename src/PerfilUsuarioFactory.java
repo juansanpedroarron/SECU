@@ -1,8 +1,18 @@
-// Patrón FACTORY METHOD: según el rol, esta clase decide qué DAO de perfil crear.
-// Quien la usa no necesita saber si existe AdministradorDAO o EvaluadorExternoDAO,
-// solo pide "el perfil que corresponda a este rol".
+/**
+ * Patrón FACTORY METHOD: encargada de crear la implementación de {@link PerfilUsuarioDAO}
+ * correspondiente al rol de usuario indicado.
+ * Permite que el código cliente solicite el DAO del perfil sin depender
+ * directamente de sus implementaciones concretas.
+ */
 public class PerfilUsuarioFactory {
 
+    /**
+     * Crea el DAO de perfil correspondiente al rol especificado.
+     *
+     * @param rol Rol del usuario para el cual se necesita crear el DAO.
+     * @return Implementación de {@link PerfilUsuarioDAO} correspondiente al rol.
+     * @throws IllegalArgumentException Si el rol no está contemplado por la fábrica.
+     */
     public static PerfilUsuarioDAO crear(String rol) {
         if (rol.equals("Administrador")) {
             return new AdministradorDAO();

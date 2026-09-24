@@ -24,11 +24,17 @@ public class ConexionBD {
     // La conexión a la base de datos que se comparte en todo el programa
     private Connection conexion;
 
-    // Constructor privado: nadie puede hacer "new ConexionBD()" desde afuera
+    /**
+     * Constructor privado que impide crear instancias directamente desde otras clases.
+     */
     private ConexionBD() {
     }
 
-    // Devuelve la única instancia. Si todavía no existe, la crea.
+    /**
+     * Obtiene la única instancia de {@code ConexionBD}.
+     *
+     * @return Instancia única de {@code ConexionBD}.
+     */
     public static ConexionBD getInstancia() {
         if (instancia == null) {
             instancia = new ConexionBD();
@@ -36,7 +42,13 @@ public class ConexionBD {
         return instancia;
     }
 
-    // Devuelve la conexión. Si no existe o está cerrada, abre una nueva.
+    /**
+     * Obtiene la conexión activa con la base de datos.
+     * Si no existe una conexión o la conexión actual está cerrada, establece una nueva.
+     *
+     * @return Conexión activa con la base de datos PostgreSQL.
+     * @throws SQLException Si ocurre un error al establecer o verificar la conexión.
+     */
     public Connection getConnection() throws SQLException {
         if (conexion == null || conexion.isClosed()) {
             conexion = DriverManager.getConnection(URL, USUARIO, CONTRASENA);
