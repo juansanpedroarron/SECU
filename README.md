@@ -5,14 +5,14 @@
 
 ---
 
-## 📋 Descripción del Proyecto
+##Descripción del Proyecto
 **SECU** es una plataforma de software diseñada para centralizar, auditar y optimizar el proceso de gestión, postulación y evaluación de becas académicas de la Dirección de Investigación y Desarrollo (DI+D) de la Universidad Tecnológica (UTEC).
 
 Sustituye flujos manuales y dispersos mediante un circuito digital unificado con persistencia transaccional en PostgreSQL, lógica de negocio orientada a objetos en Java y control de calidad basado en pruebas formales.
 
 ---
 
-## 👥 Integrantes y Roles
+##Integrantes y Roles
 * **Steven Cecilia:** Especialista en Base de Datos (DBA)
 * **Juan San Pedro:** Desarrollador de Programación Líder (Java Developer)
 * **Jorge Pedreira:** Desarrollador de Programación de Apoyo (Java Developer)
