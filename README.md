@@ -96,7 +96,7 @@ URL JDBC: jdbc:postgresql://localhost:5432/secu_db?currentSchema="PROYECTO"
 Opción 2: Carga Manual del Script SQL
 Si no se utiliza Docker, ejecutar el script oficial consolidado e idempotente sobre PostgreSQL 16+:
 sql/01-init-secu-consolidado.sql
-El script recrea el esquema PROYECTO, genera las 24 tablas normalizadas en 3FN y carga las semillas iniciales (incluyendo el usuario Administrador admin@secu.edu.uy con clave Proyecto2026!).
+El script recrea el esquema PROYECTO, genera las 24 tablas normalizadas en 3FN y carga las    semillas iniciales (incluyendo el usuario Administrador admin@secu.edu.uy con clave    Proyecto2026!).   
 Ejecución de la Aplicación
 Compilar el proyecto con Maven:
 mvn clean compile
