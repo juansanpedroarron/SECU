@@ -1,16 +1,25 @@
+// package utec.secu; comento mientas no haya organización de carpetas
+
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
 
+// Imports de clases propias (comentados mientras no haya organización de carpetas):
+// import utec.secu.excepciones.AccesoDenegadoException;
+// import utec.secu.modelo.Usuario;
+// import utec.secu.seguridad.SeguridadProxy;
+
 /**
  * Aplicación por consola del sistema SECU.
- * Reemplaza a las ventanas de Swing: hace exactamente lo mismo,
- * pero mostrando texto y leyendo lo que escribe el usuario con Scanner.
+ * Utiliza SeguridadProxy para el control de acceso, autenticación y autorización por rol.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 2.0
  */
 public class Main {
 
     private static final Scanner sc = new Scanner(System.in);
-    private static final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private static final SeguridadProxy seguridadProxy = new SeguridadProxy();
 
     public static void main(String[] args) {
         System.out.println("==============================");
@@ -21,7 +30,6 @@ public class Main {
         while (seguirCorriendo) {
             Usuario usuario = login();
             if (usuario != null) {
-                // Si entró con una contraseña temporal, primero hay que cambiarla
                 if (usuario.isRequiereCambioClave()) {
                     System.out.println("\nIngresaste con una contraseña temporal.");
                     System.out.println("Debés definir una contraseña nueva para continuar.");
@@ -36,10 +44,6 @@ public class Main {
 
         System.out.println("\nHasta luego.");
     }
-
-    // ---------------------------------------------------------------
-    // LOGIN
-    // ---------------------------------------------------------------
 
     private static Usuario login() {
         System.out.println("\n--- Iniciar sesión ---");
@@ -58,43 +62,29 @@ public class Main {
         System.out.print("Contraseña: ");
         String contrasenia = sc.nextLine();
 
-        if (correo.isEmpty() || contrasenia.isEmpty()) {
-            System.out.println("El correo y la contraseña son obligatorios.");
-            return null;
-        }
-
         try {
-            Usuario usuario = usuarioDAO.autenticar(correo, contrasenia);
+            Usuario usuario = seguridadProxy.autenticar(correo, contrasenia);
             if (usuario == null) {
                 System.out.println("Credenciales inválidas o usuario inactivo.");
             }
             return usuario;
+        } catch (IllegalArgumentException ex) {
+            System.out.println(ex.getMessage());
+            return null;
         } catch (SQLException ex) {
             System.out.println("No se pudo conectar con la base de datos. ¿Está Docker corriendo?");
             return null;
         }
     }
 
-    // ---------------------------------------------------------------
-    // RECUPERAR CONTRASEÑA ("Olvidé mi contraseña")
-    // ---------------------------------------------------------------
-
-    /**
-     * Simula el flujo de "Olvidé mi contraseña": genera una nueva contraseña
-     * temporal, la guarda con hash y marca que el usuario debe cambiarla en
-     * su próximo ingreso (reutiliza el mismo mecanismo que "crear usuario").
-     * La "envía" al correo registrado (simulado, se muestra en pantalla).
-     */
     private static void recuperarContrasenia() {
         System.out.println("\n--- Recuperar contraseña ---");
         System.out.print("Correo electrónico: ");
         String correo = sc.nextLine().trim();
 
         try {
-            Usuario usuario = usuarioDAO.buscarPorCorreoActivo(correo);
+            Usuario usuario = seguridadProxy.buscarPorCorreoActivo(correo);
 
-            // Mensaje genérico siempre, exista o no el correo, para no revelar
-            // si un correo está registrado en el sistema.
             System.out.println("\nSi el correo corresponde a un usuario activo, se generó "
                     + "una nueva contraseña temporal y se envió al correo registrado.");
 
@@ -102,20 +92,18 @@ public class Main {
                 return;
             }
 
-            String contraseniaTemporal = usuarioDAO.restablecerContrasenia(usuario.getCi());
+            String contraseniaTemporal = seguridadProxy.restablecerContrasenia(usuario, usuario.getCi());
 
             System.out.println("(Simulación de correo enviado a " + correo + ")");
             System.out.println("Tu nueva contraseña temporal es: " + contraseniaTemporal);
             System.out.println("Vas a tener que definir una contraseña nueva al iniciar sesión.");
 
+        } catch (AccesoDenegadoException ex) {
+            System.out.println(ex.getMessage());
         } catch (SQLException ex) {
             System.out.println("No se pudo procesar la solicitud: " + ex.getMessage());
         }
     }
-
-    // ---------------------------------------------------------------
-    // CAMBIO DE CONTRASEÑA (obligatorio en el primer ingreso)
-    // ---------------------------------------------------------------
 
     private static void forzarCambioClave(Usuario usuario) {
         while (true) {
@@ -134,8 +122,11 @@ public class Main {
             }
 
             try {
-                usuarioDAO.cambiarContrasenia(usuario.getCi(), nueva);
+                seguridadProxy.cambiarContrasenia(usuario, usuario.getCi(), nueva);
                 System.out.println("¡Contraseña actualizada con éxito!");
+                return;
+            } catch (AccesoDenegadoException ex) {
+                System.out.println(ex.getMessage());
                 return;
             } catch (SQLException ex) {
                 System.out.println("Error al actualizar la contraseña: " + ex.getMessage());
@@ -143,18 +134,13 @@ public class Main {
         }
     }
 
-    // ---------------------------------------------------------------
-    // MENÚ PRINCIPAL (cambia según el rol)
-    // ---------------------------------------------------------------
-
     private static void menuPrincipal(Usuario usuario) {
         boolean sesionActiva = true;
         while (sesionActiva) {
             System.out.println("\n--- Menú principal ---");
-            System.out.println("Bienvenido/a, " + usuario.getNombre() + " " + usuario.getApellido()
-                    + " (" + usuario.getRol() + ")");
+            System.out.println("Bienvenido/a, " + usuario.getNombre() + " " + usuario.getApellido() + " (" + usuario.getRol() + ")");
 
-            if (usuario.getRol().equals("Administrador")) {
+            if ("Administrador".equalsIgnoreCase(usuario.getRol())) {
                 System.out.println("1. Gestión de usuarios");
                 System.out.println("2. Gestión de postulaciones (próximamente)");
                 System.out.println("3. Asignar evaluadores (próximamente)");
@@ -163,7 +149,7 @@ public class Main {
                 System.out.print("Elegí una opción: ");
 
                 switch (sc.nextLine().trim()) {
-                    case "1": gestionUsuarios(); break;
+                    case "1": gestionUsuarios(usuario); break;
                     case "2": System.out.println("Módulo en desarrollo."); break;
                     case "3": System.out.println("Módulo en desarrollo."); break;
                     case "4": cambiarMiContrasenia(usuario); break;
@@ -186,11 +172,7 @@ public class Main {
         }
     }
 
-    // ---------------------------------------------------------------
-    // GESTIÓN DE USUARIOS (CU03)
-    // ---------------------------------------------------------------
-
-    private static void gestionUsuarios() {
+    private static void gestionUsuarios(Usuario usuarioSesion) {
         boolean enSubmenu = true;
         while (enSubmenu) {
             System.out.println("\n--- Gestión de usuarios ---");
@@ -203,20 +185,20 @@ public class Main {
             System.out.print("Elegí una opción: ");
 
             switch (sc.nextLine().trim()) {
-                case "1": listarUsuarios(); break;
-                case "2": crearUsuario(); break;
-                case "3": modificarUsuario(); break;
-                case "4": restablecerContraseniaUsuario(); break;
-                case "5": darDeBaja(); break;
+                case "1": listarUsuarios(usuarioSesion); break;
+                case "2": crearUsuario(usuarioSesion); break;
+                case "3": modificarUsuario(usuarioSesion); break;
+                case "4": restablecerContraseniaUsuario(usuarioSesion); break;
+                case "5": darDeBaja(usuarioSesion); break;
                 case "6": enSubmenu = false; break;
                 default: System.out.println("Opción inválida.");
             }
         }
     }
 
-    private static void listarUsuarios() {
+    private static void listarUsuarios(Usuario usuarioSesion) {
         try {
-            List<Usuario> usuarios = usuarioDAO.listarTodos();
+            List<Usuario> usuarios = seguridadProxy.listarTodosLosUsuarios(usuarioSesion);
 
             if (usuarios.isEmpty()) {
                 System.out.println("No hay usuarios registrados.");
@@ -233,12 +215,14 @@ public class Main {
                         u.getRol(),
                         u.getEstado());
             }
+        } catch (AccesoDenegadoException ex) {
+            System.out.println(ex.getMessage());
         } catch (SQLException ex) {
             System.out.println("No se pudo cargar la lista de usuarios. ¿Está Docker corriendo?");
         }
     }
 
-    private static void crearUsuario() {
+    private static void crearUsuario(Usuario usuarioSesion) {
         System.out.println("\n--- Nuevo usuario ---");
         System.out.print("Nombre: ");
         String nombre = sc.nextLine().trim();
@@ -262,22 +246,15 @@ public class Main {
         String opcionRol = sc.nextLine().trim();
         String rol = opcionRol.equals("2") ? "Evaluador externo" : "Administrador";
 
-        if (nombre.isEmpty() || apellido.isEmpty() || ci.isEmpty() || correo.isEmpty()) {
-            System.out.println("Nombre, apellido, cédula y correo son obligatorios.");
-            return;
-        }
-        if (!correo.contains("@") || !correo.contains(".")) {
-            System.out.println("El correo electrónico no es válido.");
-            return;
-        }
-
         try {
-            String contraseniaTemporal = usuarioDAO.crear(ci, correo, nombre, apellido,
+            String contraseniaTemporal = seguridadProxy.crearUsuario(usuarioSesion, ci, correo, nombre, apellido,
                     nacionalidad, calle, numDomicilio, telefono, rol);
 
             System.out.println("\nUsuario creado correctamente.");
             System.out.println("Contraseña temporal (simula el correo enviado): " + contraseniaTemporal);
 
+        } catch (AccesoDenegadoException ex) {
+            System.out.println(ex.getMessage());
         } catch (SQLException ex) {
             if ("23505".equals(ex.getSQLState())) {
                 System.out.println("Ya existe un usuario con ese correo o cédula.");
@@ -287,13 +264,13 @@ public class Main {
         }
     }
 
-    private static void modificarUsuario() {
-        listarUsuarios();
+    private static void modificarUsuario(Usuario usuarioSesion) {
+        listarUsuarios(usuarioSesion);
         System.out.print("\nCédula del usuario a modificar: ");
         String ci = sc.nextLine().trim();
 
         try {
-            Usuario actual = usuarioDAO.buscarPorCi(ci);
+            Usuario actual = seguridadProxy.buscarPorCi(usuarioSesion, ci);
             if (actual == null) {
                 System.out.println("No se encontró un usuario con esa cédula.");
                 return;
@@ -301,8 +278,6 @@ public class Main {
 
             System.out.println("\nDatos actuales: " + actual.getNombre() + " " + actual.getApellido()
                     + " | " + actual.getCorreo() + " | Rol: " + actual.getRol());
-            System.out.println("Dejá vacío (Enter) en cualquier campo para mantener el valor actual.");
-            System.out.println("El nombre y el apellido solo pueden tener letras, espacios, apóstrofes o guiones.");
 
             System.out.print("Nuevo nombre [" + actual.getNombre() + "]: ");
             String nombre = sc.nextLine().trim();
@@ -339,17 +314,13 @@ public class Main {
             else if (opcionRol.equals("2")) rol = "Evaluador externo";
             else rol = actual.getRol();
 
-            if (!correo.contains("@") || !correo.contains(".")) {
-                System.out.println("El correo electrónico no es válido.");
-                return;
-            }
-
-            boolean exito = usuarioDAO.modificar(ci, correo, nombre, apellido,
+            boolean exito = seguridadProxy.modificarUsuario(usuarioSesion, ci, correo, nombre, apellido,
                     nacionalidad, calle, numDomicilio, telefono, rol);
 
-            System.out.println(exito ? "Usuario modificado correctamente."
-                    : "No se pudo modificar el usuario.");
+            System.out.println(exito ? "Usuario modificado correctamente." : "No se pudo modificar el usuario.");
 
+        } catch (AccesoDenegadoException ex) {
+            System.out.println(ex.getMessage());
         } catch (SQLException ex) {
             if ("23505".equals(ex.getSQLState())) {
                 System.out.println("Ya existe otro usuario con ese correo.");
@@ -359,41 +330,37 @@ public class Main {
         }
     }
 
-    /**
-     * El Administrador solicita restablecer la contraseña de un usuario activo
-     * (distinto de "Olvidé mi contraseña", que lo hace el propio usuario).
-     * Reutiliza el mismo método del DAO que usa esa otra funcionalidad.
-     */
-    private static void restablecerContraseniaUsuario() {
-        listarUsuarios();
+    private static void restablecerContraseniaUsuario(Usuario usuarioSesion) {
+        listarUsuarios(usuarioSesion);
         System.out.print("\nCédula del usuario al que restablecer la contraseña: ");
         String ci = sc.nextLine().trim();
 
         try {
-            Usuario usuario = usuarioDAO.buscarPorCi(ci);
-            if (usuario == null) {
+            Usuario usuarioTarget = seguridadProxy.buscarPorCi(usuarioSesion, ci);
+            if (usuarioTarget == null) {
                 System.out.println("No se encontró un usuario con esa cédula.");
                 return;
             }
-            // Solo se generan o restablecen credenciales para usuarios activos (CU03)
-            if (!usuario.getEstado().equals("Activo")) {
+            if (!"Activo".equalsIgnoreCase(usuarioTarget.getEstado())) {
                 System.out.println("Solo se puede restablecer la contraseña de un usuario activo.");
                 return;
             }
 
-            String contraseniaTemporal = usuarioDAO.restablecerContrasenia(ci);
+            String contraseniaTemporal = seguridadProxy.restablecerContrasenia(usuarioSesion, ci);
 
             System.out.println("Contraseña restablecida correctamente.");
-            System.out.println("(Simulación de correo enviado a " + usuario.getCorreo() + ")");
+            System.out.println("(Simulación de correo enviado a " + usuarioTarget.getCorreo() + ")");
             System.out.println("Nueva contraseña temporal: " + contraseniaTemporal);
 
+        } catch (AccesoDenegadoException ex) {
+            System.out.println(ex.getMessage());
         } catch (SQLException ex) {
             System.out.println("No se pudo restablecer la contraseña: " + ex.getMessage());
         }
     }
 
-    private static void darDeBaja() {
-        listarUsuarios();
+    private static void darDeBaja(Usuario usuarioSesion) {
+        listarUsuarios(usuarioSesion);
         System.out.print("\nCédula del usuario a dar de baja: ");
         String ci = sc.nextLine().trim();
 
@@ -404,20 +371,18 @@ public class Main {
         }
 
         try {
-            boolean exito = usuarioDAO.inactivar(ci);
+            boolean exito = seguridadProxy.dardeBajaUsuario(usuarioSesion, ci);
             if (exito) {
                 System.out.println("Usuario dado de baja correctamente.");
             } else {
                 System.out.println("No se encontró un usuario con esa cédula.");
             }
+        } catch (AccesoDenegadoException ex) {
+            System.out.println(ex.getMessage());
         } catch (SQLException ex) {
             System.out.println("No se pudo dar de baja al usuario: " + ex.getMessage());
         }
     }
-
-    // ---------------------------------------------------------------
-    // CAMBIO DE CONTRASEÑA CON SESIÓN INICIADA (CU01)
-    // ---------------------------------------------------------------
 
     private static void cambiarMiContrasenia(Usuario usuario) {
         System.out.println("\n--- Cambiar mi contraseña ---");
@@ -425,8 +390,7 @@ public class Main {
         String actual = sc.nextLine();
 
         try {
-            // Reutilizamos autenticar() para verificar que la contraseña actual es correcta
-            Usuario verificacion = usuarioDAO.autenticar(usuario.getCorreo(), actual);
+            Usuario verificacion = seguridadProxy.autenticar(usuario.getCorreo(), actual);
             if (verificacion == null) {
                 System.out.println("La contraseña actual no es correcta.");
                 return;
@@ -451,8 +415,10 @@ public class Main {
         }
 
         try {
-            usuarioDAO.cambiarContrasenia(usuario.getCi(), nueva);
+            seguridadProxy.cambiarContrasenia(usuario, usuario.getCi(), nueva);
             System.out.println("¡Contraseña actualizada con éxito!");
+        } catch (AccesoDenegadoException ex) {
+            System.out.println(ex.getMessage());
         } catch (SQLException ex) {
             System.out.println("Error al actualizar la contraseña: " + ex.getMessage());
         }
