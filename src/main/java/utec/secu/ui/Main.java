@@ -1,13 +1,12 @@
-// package utec.secu; comento mientas no haya organización de carpetas
+package utec.secu.ui;
+
+import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.modelo.Usuario;
+import utec.secu.seguridad.SeguridadProxy;
 
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
-
-// Imports de clases propias (comentados mientras no haya organización de carpetas):
-// import utec.secu.excepciones.AccesoDenegadoException;
-// import utec.secu.modelo.Usuario;
-// import utec.secu.seguridad.SeguridadProxy;
 
 /**
  * Aplicación por consola del sistema SECU.

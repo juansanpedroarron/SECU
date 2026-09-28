@@ -1,3 +1,5 @@
+package utec.secu.dao;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 

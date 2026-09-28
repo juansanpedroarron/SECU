@@ -1,3 +1,9 @@
+package utec.secu.factory;
+
+import utec.secu.dao.AdministradorDAO;
+import utec.secu.dao.EvaluadorExternoDAO;
+import utec.secu.dao.PerfilUsuarioDAO;
+
 /**
  * Patrón FACTORY METHOD: encargada de crear la implementación de {@link PerfilUsuarioDAO}
  * correspondiente al rol de usuario indicado.

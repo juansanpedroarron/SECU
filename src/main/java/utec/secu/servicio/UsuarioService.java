@@ -1,13 +1,11 @@
-// comento mientas no haya organización de carpetas
-// package utec.secu.servicio;
+package utec.secu.servicio;
+
+import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.modelo.Usuario;
+import utec.secu.seguridad.SeguridadProxy;
 
 import java.sql.SQLException;
 import java.util.List;
-
-// Imports de clases propias comentados mientras no haya organización de carpetas
-// import utec.secu.excepciones.AccesoDenegadoException;
-// import utec.secu.modelo.Usuario;
-// import utec.secu.seguridad.SeguridadProxy;
 
 /**
  * Patrón FACADE (Fachada)

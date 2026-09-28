@@ -1,3 +1,5 @@
+package utec.secu.modelo;
+
 /**
  * Representa los datos de un usuario del sistema SECU.
  * Se utiliza para transportar la información del usuario entre las distintas

@@ -1,4 +1,9 @@
-//package utec.secu.dao; comento mientas no haya organización de carpetas
+package utec.secu.dao;
+
+import utec.secu.conexion.ConexionBD;
+import utec.secu.factory.PerfilUsuarioFactory;
+import utec.secu.modelo.Usuario;
+import utec.secu.seguridad.ServicioCifrado;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -6,11 +11,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-
-// Imports de clases propias (comentados mientras no haya organización de carpetas):
-//import utec.secu.conexion.ConexionBD;
-//import utec.secu.modelo.Usuario;
-//import utec.secu.seguridad.ServicioCifrado;
 
 /**
  * Patrón DAO (Data Access Object):

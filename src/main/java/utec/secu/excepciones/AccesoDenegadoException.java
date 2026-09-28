@@ -1,5 +1,4 @@
-// comento mientras no haya organización de carpetas
-// package utec.secu.excepciones;
+package utec.secu.excepciones;
 
 /**
  * Excepción personalizada de negocio lanzada cuando un usuario intenta realizar
