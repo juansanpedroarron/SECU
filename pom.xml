@@ -22,10 +22,4 @@
             <version>42.7.4</version>
         </dependency>
     </dependencies>
-
-    <!-- El código ya está en la carpeta "src", sin necesidad de moverlo a src/main/java -->
-    <build>
-        <sourceDirectory>src</sourceDirectory>
-    </build>
-
 </project>
