@@ -59,9 +59,9 @@ El sistema implementa una arquitectura orientada a objetos desacoplada mediante 
 
 ## Cifrado de Contraseñas y Seguridad
 * **Clase responsable:** `ServicioCifrado.java`
-* **Mecanismo:** Servicio aislado que implementa el algoritmo de **hashing SHA-256** para transformar las contraseñas en cadenas de 64 caracteres hexadecimales.
+* **Mecanismo:** Servicio aislado que implementa un cifrado artesanal y reversible: cada carácter se desplaza según su posición (`código + (índice + 1)`). `hashPassword` delega en `cifrar`, y `descifrar` aplica la operación inversa. No es un hash criptográfico; se recomienda migrar a BCrypt o Argon2 en un entorno productivo.
 * **Aislamiento:** La lógica de cifrado se encuentra totalmente desvinculada de la interfaz de usuario (`Main`) y de la capa de acceso a datos (`UsuarioDAO`).
-* **Persistencia:** La base de datos PostgreSQL almacena únicamente el hash resultante en la columna `contrasenia` de la tabla `PROYECTO.Usuario`.
+* **Persistencia:** La base de datos PostgreSQL almacena el texto cifrado resultante en la columna `contrasenia` de la tabla `PROYECTO.Usuarios`.
 
 ---
 
@@ -95,11 +95,11 @@ Contraseña: Proyecto2026!
 URL JDBC: jdbc:postgresql://localhost:5432/secu_db?currentSchema="PROYECTO"
 Opción 2: Carga Manual del Script SQL
 Si no se utiliza Docker, ejecutar el script oficial consolidado e idempotente sobre PostgreSQL 16+:
-sql/01-init-secu-consolidado.sql
+sql/01-init-secu.sql
 El script recrea el esquema PROYECTO, genera las 24 tablas normalizadas en 3FN y carga las semillas iniciales (incluyendo el usuario Administrador admin@secu.edu.uy con clave Proyecto2026!).
 Ejecución de la Aplicación
 Compilar el proyecto con Maven:
 mvn clean compile
 Ejecutar la consola interactiva:
-mvn exec:java -Dexec.mainClass="Main"
+mvn exec:java -Dexec.mainClass="utec.secu.ui.Main"
 (O ejecutar la clase Main.java directamente desde el IDE).

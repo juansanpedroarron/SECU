@@ -5,11 +5,12 @@
 -- SCRIPT CONSOLIDADO DE INICIALIZACION DE LA BASE DE DATOS
 --   1. Usuario y esquema de trabajo "PROYECTO"
 --   2. Dominios
---   3. Tablas (24) - todas con identificador interno BIGSERIAL
+--   3. Tablas (24)
 --   4. Claves foraneas
---   5. Restricciones CHECK (reglas de negocio)
+--   5. Restricciones CHECK
 --   6. Indices
 --   7. Carga inicial de catalogos y usuario administrador
+--   8. Permisos sobre los objetos creados
 --
 -- Motor: PostgreSQL | Esquema: "PROYECTO"
 -- Nomenclatura: PK_Tabla / FK_Tabla_TablaRef / UK_Tabla_Columna / CK_Tabla_Columna
@@ -24,34 +25,47 @@
 
 -- ---------- 1.1 Usuario de trabajo ----------
 
--- El contenedor de PostgreSQL ya crea su propio usuario a partir de las
--- variables de entorno (POSTGRES_USER / POSTGRES_PASSWORD), por lo que el
--- script no crea ningun rol. Para una instalacion manual, descomentar:
+-- El siguiente bloque crea el usuario "PROYECTO" solo si todavia no existe,
+-- por lo que se ejecuta siempre igual, sin editar nada, en cualquiera de
+-- los dos entornos donde puede correr este script:
 --
--- CREATE ROLE "PROYECTO"
---     WITH LOGIN
---     PASSWORD 'Proyecto2026!'
---     CREATEDB
---     CREATEROLE;
+--   - PostgreSQL local (instalacion manual, por ejemplo conectado como
+--     "postgres" desde pgAdmin): el usuario no existe todavia, asi que el
+--     bloque lo crea antes de que la seccion 1.2 pueda asignarselo como
+--     dueno del esquema.
 --
--- CREATE SCHEMA IF NOT EXISTS "PROYECTO" AUTHORIZATION "PROYECTO";
--- GRANT ALL PRIVILEGES ON SCHEMA "PROYECTO" TO "PROYECTO";
--- ALTER ROLE "PROYECTO" SET search_path TO "PROYECTO";
---
--- NOTA: "GRANT DBA TO PROYECTO" es sintaxis de Oracle; PostgreSQL no define
--- un rol DBA y ese comando devuelve error.
+--   - Docker: el contenedor ya crea el usuario "PROYECTO" en su primer
+--     arranque, a partir de las variables de entorno POSTGRES_USER y
+--     POSTGRES_PASSWORD definidas en el docker-compose.yml. Al encontrarlo
+--     ya creado, el bloque no hace nada y continua directamente en 1.2.
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'PROYECTO') THEN
+        CREATE ROLE "PROYECTO"
+            WITH LOGIN
+            PASSWORD 'Proyecto2026!'
+            CREATEDB
+            CREATEROLE;
+    END IF;
+END
+$$;
+
 
 -- ---------- 1.2 Esquema de trabajo ----------
 
--- El script se ejecuta al levantar el contenedor, por lo que recrea el
--- esquema desde cero en cada arranque limpio.
+-- Esta seccion se ejecuta siempre a continuacion de 1.1, y puede correrse
+-- tantas veces como haga falta: recrea el esquema desde cero en cada
+-- ejecucion.
 -- ATENCION: DROP SCHEMA ... CASCADE elimina de forma irreversible todos los
 -- objetos y datos del esquema. No ejecutar sobre una base con informacion
 -- que deba conservarse.
 
 DROP SCHEMA IF EXISTS "PROYECTO" CASCADE;
 
-CREATE SCHEMA "PROYECTO";
+CREATE SCHEMA "PROYECTO" AUTHORIZATION "PROYECTO";
+
+ALTER ROLE "PROYECTO" SET search_path TO "PROYECTO";
 
 SET search_path TO "PROYECTO";
 
@@ -94,9 +108,18 @@ CREATE DOMAIN DOM_PUNTAJE AS NUMERIC(5,2)
 
 -- =============================================================================
 -- 3. TABLAS
--- Todas las tablas cuentan con un identificador interno BIGSERIAL como clave
--- primaria. Los identificadores naturales y las combinaciones que no pueden
--- repetirse se declaran como claves unicas (UK).
+-- El identificador interno de cada tabla usa BIGSERIAL o SERIAL segun su
+-- naturaleza: BIGSERIAL en las tablas transaccionales, cuyo volumen de filas
+-- crece continuamente con el uso del sistema (Usuarios, Postulaciones,
+-- Evaluaciones, etc.), y SERIAL en las tablas de catalogo, cuyo numero de
+-- registros es acotado y estable en el tiempo (Sedes, Carreras, Docu_Tipos,
+-- etc.), optimizando el espacio de almacenamiento sin sacrificar capacidad
+-- donde realmente se necesita.
+-- Administradores, Eval_Externos y Formaciones no declaran un identificador
+-- propio: al ser extensiones 1:1 de su tabla padre, reutilizan la PK de esta
+-- como clave primaria compartida, que a su vez es clave foranea hacia ella.
+-- Los identificadores naturales y las combinaciones que no pueden repetirse
+-- se declaran como claves unicas (UK).
 -- =============================================================================
 
 -- ---------- Modulo 1: usuarios, accesos y perfiles ----------
@@ -126,8 +149,10 @@ CREATE TABLE Tele_Usuarios (
     CONSTRAINT PK_Tele_Usuario PRIMARY KEY (id_telefono)
 );
 
--- Especializacion de Usuarios. El identificador propio actua como PK y la
--- clave unica sobre id_usuario garantiza la relacion 1:1 con el supertipo.
+-- Especializacion de Usuarios (clave primaria compartida). id_usuario es a
+-- la vez PK propia y FK hacia Usuarios: al ser tambien primary key, ya
+-- garantiza por si sola la relacion 1:1 con el supertipo, sin necesitar una
+-- clave unica adicional.
 CREATE TABLE Administradores (
     id_usuario BIGINT NOT NULL,
     CONSTRAINT PK_Administrador PRIMARY KEY (id_usuario)
@@ -240,7 +265,8 @@ CREATE TABLE Celu_Postulantes (
 );
 
 -- Un postulante registra a lo sumo una formacion, con una carrera y/o un
--- posgrado. La clave unica sobre id_postulante impone esa cardinalidad.
+-- posgrado. La clave primaria compartida con Postulantes impone esa
+-- cardinalidad.
 CREATE TABLE Formaciones (
     id_postulante BIGINT NOT NULL,
     id_carrera INT,
@@ -693,7 +719,7 @@ CREATE UNIQUE INDEX UK_Conv_unica_publicada
 
 -- ---------- 7.1 Usuario administrador inicial (CU01, CU03) ----------
 -- Contrasena: Proyecto2026!
--- Almacenada como hash SHA-256.
+-- Almacenada con ServicioCifrado.hashPassword (desplazamiento por posicion).
 -- ADVERTENCIA: SHA-256 es un algoritmo de hash rapido y sin salt, inadecuado
 -- para contrasenas en produccion. Se recomienda migrar a BCrypt o Argon2 al
 -- implementar la autenticacion.
@@ -702,7 +728,7 @@ INSERT INTO Usuarios (ci, correo, contrasenia, nombre, apellido,
                       nacionalidad, estado, rol, req_cam_clave)
 VALUES ('12345678',
         'admin@secu.edu.uy',
-        '65eb43da2348d99aa77a0680ab927ce211cb8384891997c14c2fd125f39247d5',
+        'Qtr}ji{w;:=B.',
         'Administrador',
         'SECU',
         'Uruguaya',
@@ -798,19 +824,26 @@ JOIN Secc_Rubricas s ON s.nom_seccion = c.nom_seccion;
 
 
 -- =============================================================================
--- 8. VERIFICACION DE LA CARGA
+-- 8. PERMISOS SOBRE LOS OBJETOS CREADOS
+--
+-- Con Docker estas sentencias no cambian nada: el contenedor arranca con
+-- POSTGRES_USER = PROYECTO, por lo que ese usuario ejecuta el script y es
+-- el dueno del esquema y de todos los objetos. Un dueno ya tiene todos los
+-- permisos sobre lo que le pertenece.
+--
+-- Se mantienen como resguardo para la ejecucion local, cuando el script lo
+-- corre otro superusuario (por ejemplo "postgres" desde pgAdmin). En ese
+-- caso las tablas quedan a nombre de ese usuario, y sin estos permisos
+-- "PROYECTO" no podria leerlas ni modificarlas.
+--
+-- El permiso sobre las secuencias es imprescindible en ese escenario: sin
+-- el, los INSERT fallan, porque cada columna BIGSERIAL o SERIAL necesita
+-- leer su secuencia para generar el siguiente identificador.
 -- =============================================================================
 
--- SELECT 'Usuarios' AS tabla, COUNT(*) FROM Usuarios
--- UNION ALL SELECT 'Administradores', COUNT(*) FROM Administradores
--- UNION ALL SELECT 'Sedes',           COUNT(*) FROM Sedes
--- UNION ALL SELECT 'Dept_Academicos', COUNT(*) FROM Dept_Academicos
--- UNION ALL SELECT 'Docu_Tipos',      COUNT(*) FROM Docu_Tipos
--- UNION ALL SELECT 'Secc_Rubricas',   COUNT(*) FROM Secc_Rubricas
--- UNION ALL SELECT 'Criterios',       COUNT(*) FROM Criterios;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA "PROYECTO" TO "PROYECTO";
 
--- CU09: la suma de los pesos de la rubrica debe ser 100.
--- SELECT SUM(peso) AS total_pesos FROM Secc_Rubricas;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA "PROYECTO" TO "PROYECTO";
 
 -- =============================================================================
 -- FIN DEL SCRIPT
