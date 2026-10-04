@@ -247,7 +247,7 @@ public class UsuarioDAO {
         String sql = "SELECT u.ci, u.correo, u.nombre, u.apellido, u.rol, u.estado, u.req_cam_clave, "
                 + "u.nacionalidad, u.calle, u.num_domicilio, "
                 + "(SELECT t.num_telefono FROM tele_usuarios t WHERE t.id_usuario = u.id_usuario "
-                + " ORDER BY t.id_telefono LIMIT 1) AS telefono "
+                + " ORDER BY t.id_tele_usuario LIMIT 1) AS telefono "
                 + "FROM usuarios u WHERE u.ci = ?";
 
         try (PreparedStatement ps = con.prepareStatement(sql)) {

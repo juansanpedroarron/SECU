@@ -143,10 +143,10 @@ CREATE TABLE Usuarios (
 );
 
 CREATE TABLE Tele_Usuarios (
-    id_telefono BIGSERIAL NOT NULL,
+    id_tele_usuario BIGSERIAL NOT NULL,
     id_usuario BIGINT NOT NULL,
     num_telefono DOM_TELEFONO NOT NULL,
-    CONSTRAINT PK_Tele_Usuario PRIMARY KEY (id_telefono)
+    CONSTRAINT PK_Tele_Usuario PRIMARY KEY (id_tele_usuario)
 );
 
 -- Especializacion de Usuarios (clave primaria compartida). id_usuario es a
@@ -173,9 +173,9 @@ CREATE TABLE Sedes (
 );
 
 CREATE TABLE Dept_Academicos (
-    id_dep_academico SERIAL NOT NULL,
+    id_dept_academico SERIAL NOT NULL,
     nom_departamento DOM_NOM_ENTIDAD NOT NULL,
-    CONSTRAINT PK_Dept_Academico PRIMARY KEY (id_dep_academico),
+    CONSTRAINT PK_Dept_Academico PRIMARY KEY (id_dept_academico),
     CONSTRAINT UK_Dept_nom_departamento UNIQUE (nom_departamento)
 );
 
@@ -187,7 +187,7 @@ CREATE TABLE Convocatorias (
     fec_cierre TIMESTAMP NOT NULL,
     ani_convocatoria INT NOT NULL,
     descripcion TEXT,
-    cantidad_becas INT NOT NULL,
+    can_becas INT NOT NULL,
     tip_beca VARCHAR(50) NOT NULL,
     estado VARCHAR(20) NOT NULL DEFAULT 'Borrador',
     CONSTRAINT PK_Convocatoria PRIMARY KEY (id_convocatoria),
@@ -195,19 +195,19 @@ CREATE TABLE Convocatorias (
 );
 
 CREATE TABLE Docu_Tipos (
-    id_doc_tipo SERIAL NOT NULL,
+    id_docu_tipo SERIAL NOT NULL,
     nom_tip_documento DOM_NOM_ENTIDAD NOT NULL,
-    CONSTRAINT PK_Docu_Tipo PRIMARY KEY (id_doc_tipo),
+    CONSTRAINT PK_Docu_Tipo PRIMARY KEY (id_docu_tipo),
     CONSTRAINT UK_Docu_Tipo_nom_tip_documento UNIQUE (nom_tip_documento)
 );
 
 CREATE TABLE Docu_Tipo_Convocatorias (
-    id_doc_convocatoria BIGSERIAL NOT NULL,
-    id_documento_tipo INT NOT NULL,
+    id_docu_tipo_convocatoria BIGSERIAL NOT NULL,
+    id_docu_tipo INT NOT NULL,
     id_convocatoria BIGINT NOT NULL,
     obligatorio BOOLEAN NOT NULL DEFAULT TRUE,
-    CONSTRAINT PK_Docu_Tipo_Convocatoria PRIMARY KEY (id_doc_convocatoria),
-    CONSTRAINT UK_Docu_Tipo_Conv_Convocatoria UNIQUE (id_documento_tipo, id_convocatoria)
+    CONSTRAINT PK_Docu_Tipo_Convocatoria PRIMARY KEY (id_docu_tipo_convocatoria),
+    CONSTRAINT UK_Docu_Tipo_Conv_Convocatoria UNIQUE (id_docu_tipo, id_convocatoria)
 );
 
 -- ---------- Modulo 3: postulante, formacion y organizacion ----------
@@ -258,10 +258,10 @@ CREATE TABLE Postulantes (
 );
 
 CREATE TABLE Celu_Postulantes (
-    id_celular BIGSERIAL NOT NULL,
+    id_celu_postulante BIGSERIAL NOT NULL,
     id_postulante BIGINT NOT NULL,
     num_celular DOM_TELEFONO NOT NULL,
-    CONSTRAINT PK_Celu_Postulante PRIMARY KEY (id_celular)
+    CONSTRAINT PK_Celu_Postulante PRIMARY KEY (id_celu_postulante)
 );
 
 -- Un postulante registra a lo sumo una formacion, con una carrera y/o un
@@ -280,7 +280,7 @@ CREATE TABLE Postulaciones (
     id_postulacion BIGSERIAL NOT NULL,
     id_postulante BIGINT NOT NULL,
     id_convocatoria BIGINT NOT NULL,
-    id_dep_academico INT NOT NULL,
+    id_dept_academico INT NOT NULL,
     id_sede INT NOT NULL,
     nom_proyecto VARCHAR(150) NOT NULL,
     lin_investigacion VARCHAR(100) NOT NULL,
@@ -292,7 +292,8 @@ CREATE TABLE Postulaciones (
     pun_consolidado DOM_PUNTAJE,
     ord_pre_calculado INT,
     ord_final_ces INT,
-    observacion_ces TEXT,
+    obs_ces TEXT,
+    jui_global TEXT,
     CONSTRAINT PK_Postulacion PRIMARY KEY (id_postulacion),
     CONSTRAINT UK_Post_Postulacion UNIQUE (id_postulante, id_convocatoria),
     -- CU11: no puede repetirse una posicion final dentro de la convocatoria.
@@ -300,31 +301,31 @@ CREATE TABLE Postulaciones (
 );
 
 CREATE TABLE Docu_Adjuntos (
-    id_documento_adjunto BIGSERIAL NOT NULL,
-    id_doc_tipo INT NOT NULL,
+    id_docu_adjunto BIGSERIAL NOT NULL,
+    id_docu_tipo INT NOT NULL,
     id_postulacion BIGINT NOT NULL,
     rut_archivo VARCHAR(255) NOT NULL,
-    CONSTRAINT PK_Docu_Adjunto PRIMARY KEY (id_documento_adjunto)
+    CONSTRAINT PK_Docu_Adjunto PRIMARY KEY (id_docu_adjunto)
 );
 
 CREATE TABLE Tuto_Utec (
-    id_tutor SERIAL NOT NULL,
+    id_tuto_utec SERIAL NOT NULL,
     cor_utec DOM_CORREO NOT NULL,
     nombre DOM_NOMBRE_PERSONA NOT NULL,
     apellido DOM_NOMBRE_PERSONA NOT NULL,
     dep_area VARCHAR(100),
-    CONSTRAINT PK_Tuto_Utec PRIMARY KEY (id_tutor),
+    CONSTRAINT PK_Tuto_Utec PRIMARY KEY (id_tuto_utec),
     CONSTRAINT UK_Tuto_cor_utec UNIQUE (cor_utec)
 );
 
 CREATE TABLE Tuto_Utec_Postulacion (
-    id_tutor_postulacion BIGSERIAL NOT NULL,
-    id_tutor INT NOT NULL,
+    id_tuto_utec_postulacion BIGSERIAL NOT NULL,
+    id_tuto_utec INT NOT NULL,
     id_postulacion BIGINT NOT NULL,
     rol_tutor VARCHAR(20) NOT NULL,
-    CONSTRAINT PK_Tuto_Utec_Postulacion PRIMARY KEY (id_tutor_postulacion),
+    CONSTRAINT PK_Tuto_Utec_Postulacion PRIMARY KEY (id_tuto_utec_postulacion),
     -- Un mismo tutor no se asigna dos veces a la misma postulacion.
-    CONSTRAINT UK_Tuto_Postulacion UNIQUE (id_tutor, id_postulacion),
+    CONSTRAINT UK_Tuto_Postulacion UNIQUE (id_tuto_utec, id_postulacion),
     -- CU05: a lo sumo un tutor principal y un co-tutor por postulacion.
     CONSTRAINT UK_Tuto_rol_tutor UNIQUE (id_postulacion, rol_tutor)
 );
@@ -333,24 +334,24 @@ CREATE TABLE Tuto_Utec_Postulacion (
 
 -- Asignacion de un evaluador externo a una postulacion (CU08).
 CREATE TABLE Eval_Exte_Postulaciones (
-    id_eval_postulacion BIGSERIAL NOT NULL,
+    id_eval_exte_postulacion BIGSERIAL NOT NULL,
     id_usuario BIGINT NOT NULL,
     id_postulacion BIGINT NOT NULL,
-    CONSTRAINT PK_Eval_Exte_Postulacion PRIMARY KEY (id_eval_postulacion),
+    CONSTRAINT PK_Eval_Exte_Postulacion PRIMARY KEY (id_eval_exte_postulacion),
     CONSTRAINT UK_Eval_Exte_Postulacion UNIQUE (id_usuario, id_postulacion)
 );
 
 CREATE TABLE Secc_Rubricas (
-    id_seccion_rubrica SERIAL NOT NULL,
+    id_secc_rubrica SERIAL NOT NULL,
     nom_seccion DOM_NOM_ENTIDAD NOT NULL,
     peso NUMERIC(5,2) NOT NULL,
-    CONSTRAINT PK_Secc_Rubrica PRIMARY KEY (id_seccion_rubrica),
+    CONSTRAINT PK_Secc_Rubrica PRIMARY KEY (id_secc_rubrica),
     CONSTRAINT UK_Secc_nom_seccion UNIQUE (nom_seccion)
 );
 
 CREATE TABLE Criterios (
     id_criterio SERIAL NOT NULL,
-    id_seccion_rubrica INT NOT NULL,
+    id_secc_rubrica INT NOT NULL,
     nom_criterio VARCHAR(150) NOT NULL,
     CONSTRAINT PK_Criterio PRIMARY KEY (id_criterio),
     CONSTRAINT UK_Crit_nom_criterio UNIQUE (nom_criterio)
@@ -361,13 +362,12 @@ CREATE TABLE Criterios (
 -- efectivamente asignado (CU09), con una unica evaluacion por asignacion.
 CREATE TABLE Evaluaciones (
     id_evaluacion BIGSERIAL NOT NULL,
-    id_eval_postulacion BIGINT NOT NULL,
+    id_eval_exte_postulacion BIGINT NOT NULL,
     estado VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
     pun_total DOM_PUNTAJE,
     com_evaluador TEXT,
-    jui_global TEXT,
     CONSTRAINT PK_Evaluacion PRIMARY KEY (id_evaluacion),
-    CONSTRAINT UK_Eval_id_eval_postulacion UNIQUE (id_eval_postulacion)
+    CONSTRAINT UK_Eval_id_eval_exte_postulacion UNIQUE (id_eval_exte_postulacion)
 );
 
 CREATE TABLE Eval_Criterios (
@@ -405,7 +405,7 @@ ALTER TABLE Convocatorias
 
 ALTER TABLE Docu_Tipo_Convocatorias
     ADD CONSTRAINT FK_Docu_Tipo_Conv_Docu_Tipo
-    FOREIGN KEY (id_documento_tipo) REFERENCES Docu_Tipos (id_doc_tipo);
+    FOREIGN KEY (id_docu_tipo) REFERENCES Docu_Tipos (id_docu_tipo);
 
 ALTER TABLE Docu_Tipo_Convocatorias
     ADD CONSTRAINT FK_Docu_Tipo_Conv_Convocatoria
@@ -441,7 +441,7 @@ ALTER TABLE Postulaciones
 
 ALTER TABLE Postulaciones
     ADD CONSTRAINT FK_Post_Dept_Academico
-    FOREIGN KEY (id_dep_academico) REFERENCES Dept_Academicos (id_dep_academico);
+    FOREIGN KEY (id_dept_academico) REFERENCES Dept_Academicos (id_dept_academico);
 
 ALTER TABLE Postulaciones
     ADD CONSTRAINT FK_Post_Sede
@@ -449,7 +449,7 @@ ALTER TABLE Postulaciones
 
 ALTER TABLE Docu_Adjuntos
     ADD CONSTRAINT FK_Docu_Adju_Docu_Tipo
-    FOREIGN KEY (id_doc_tipo) REFERENCES Docu_Tipos (id_doc_tipo);
+    FOREIGN KEY (id_docu_tipo) REFERENCES Docu_Tipos (id_docu_tipo);
 
 ALTER TABLE Docu_Adjuntos
     ADD CONSTRAINT FK_Docu_Adju_Postulacion
@@ -457,7 +457,7 @@ ALTER TABLE Docu_Adjuntos
 
 ALTER TABLE Tuto_Utec_Postulacion
     ADD CONSTRAINT FK_Tuto_Tuto_Utec
-    FOREIGN KEY (id_tutor) REFERENCES Tuto_Utec (id_tutor);
+    FOREIGN KEY (id_tuto_utec) REFERENCES Tuto_Utec (id_tuto_utec);
 
 ALTER TABLE Tuto_Utec_Postulacion
     ADD CONSTRAINT FK_Tuto_Postulacion
@@ -473,12 +473,12 @@ ALTER TABLE Eval_Exte_Postulaciones
 
 ALTER TABLE Criterios
     ADD CONSTRAINT FK_Crit_Secc_Rubrica
-    FOREIGN KEY (id_seccion_rubrica) REFERENCES Secc_Rubricas (id_seccion_rubrica);
+    FOREIGN KEY (id_secc_rubrica) REFERENCES Secc_Rubricas (id_secc_rubrica);
 
 ALTER TABLE Evaluaciones
     ADD CONSTRAINT FK_Eval_Eval_Exte_Postulacion
-    FOREIGN KEY (id_eval_postulacion)
-    REFERENCES Eval_Exte_Postulaciones (id_eval_postulacion);
+    FOREIGN KEY (id_eval_exte_postulacion)
+    REFERENCES Eval_Exte_Postulaciones (id_eval_exte_postulacion);
 
 ALTER TABLE Eval_Criterios
     ADD CONSTRAINT FK_Eval_Crit_Evaluacion
@@ -554,8 +554,8 @@ ALTER TABLE Postulaciones
 
 -- CU04: cantidad estimada de becas y anio de la convocatoria.
 ALTER TABLE Convocatorias
-    ADD CONSTRAINT CK_Conv_cantidad_becas
-    CHECK (cantidad_becas > 0);
+    ADD CONSTRAINT CK_Conv_can_becas
+    CHECK (can_becas > 0);
 
 ALTER TABLE Convocatorias
     ADD CONSTRAINT CK_Conv_ani_convocatoria
@@ -577,10 +577,10 @@ ALTER TABLE Convocatorias
 -- CU11: si el orden final CES difiere del calculado, la observacion
 -- es obligatoria.
 ALTER TABLE Postulaciones
-    ADD CONSTRAINT CK_Post_observacion_ces
+    ADD CONSTRAINT CK_Post_obs_ces
     CHECK (ord_final_ces IS NULL
            OR ord_final_ces = ord_pre_calculado
-           OR observacion_ces IS NOT NULL);
+           OR obs_ces IS NOT NULL);
 
 -- CU06: la documentacion adjunta se almacena en formato PDF.
 ALTER TABLE Docu_Adjuntos
@@ -626,14 +626,14 @@ CREATE INDEX IX_Formaciones_id_posgrado
 CREATE INDEX IX_Postulaciones_id_convocatoria
     ON Postulaciones (id_convocatoria);
 
-CREATE INDEX IX_Postulaciones_id_dep_academico
-    ON Postulaciones (id_dep_academico);
+CREATE INDEX IX_Postulaciones_id_dept_academico
+    ON Postulaciones (id_dept_academico);
 
 CREATE INDEX IX_Postulaciones_id_sede
     ON Postulaciones (id_sede);
 
-CREATE INDEX IX_Docu_Adjuntos_id_doc_tipo
-    ON Docu_Adjuntos (id_doc_tipo);
+CREATE INDEX IX_Docu_Adjuntos_id_docu_tipo
+    ON Docu_Adjuntos (id_docu_tipo);
 
 CREATE INDEX IX_Docu_Adjuntos_id_postulacion
     ON Docu_Adjuntos (id_postulacion);
@@ -644,8 +644,8 @@ CREATE INDEX IX_Tuto_Utec_Postulacion_id_postulacion
 CREATE INDEX IX_Eval_Exte_Postulaciones_id_postulacion
     ON Eval_Exte_Postulaciones (id_postulacion);
 
-CREATE INDEX IX_Criterios_id_seccion_rubrica
-    ON Criterios (id_seccion_rubrica);
+CREATE INDEX IX_Criterios_id_secc_rubrica
+    ON Criterios (id_secc_rubrica);
 
 CREATE INDEX IX_Eval_Criterios_id_criterio
     ON Eval_Criterios (id_criterio);
@@ -719,14 +719,14 @@ CREATE UNIQUE INDEX UK_Conv_unica_publicada
 
 -- ---------- 7.1 Usuario administrador inicial (CU01, CU03) ----------
 -- Contrasena: Proyecto2026!
--- Almacenada con ServicioCifrado.hashPassword (desplazamiento por posicion).
--- ADVERTENCIA: SHA-256 es un algoritmo de hash rapido y sin salt, inadecuado
--- para contrasenas en produccion. Se recomienda migrar a BCrypt o Argon2 al
--- implementar la autenticacion.
+-- Almacenada cifrada con el algoritmo propio y reversible de
+-- ServicioCifrado, que desplaza cada caracter segun su posicion.
+-- El valor debe coincidir con ServicioCifrado.hashPassword("Proyecto2026!");
+-- si se modifica el algoritmo, hay que regenerarlo.
 
 INSERT INTO Usuarios (ci, correo, contrasenia, nombre, apellido,
                       nacionalidad, estado, rol, req_cam_clave)
-VALUES ('12345678',
+VALUES ('40123450',
         'admin@secu.edu.uy',
         'Qtr}ji{w;:=B.',
         'Administrador',
@@ -791,8 +791,8 @@ INSERT INTO Secc_Rubricas (nom_seccion, peso) VALUES
 -- ---------- 7.6 Criterios de evaluacion (CU09) ----------
 -- *** PROPUESTA DEL EQUIPO - CU09 no enumera los criterios ***
 
-INSERT INTO Criterios (id_seccion_rubrica, nom_criterio)
-SELECT s.id_seccion_rubrica, c.nom_criterio
+INSERT INTO Criterios (id_secc_rubrica, nom_criterio)
+SELECT s.id_secc_rubrica, c.nom_criterio
 FROM (VALUES
     ('Antecedentes del postulante',             'Formacion academica previa y escolaridad'),
     ('Antecedentes del postulante',             'Produccion academica y publicaciones en CVuy'),
