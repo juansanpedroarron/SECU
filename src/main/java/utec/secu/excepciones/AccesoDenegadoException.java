@@ -18,4 +18,4 @@ public class AccesoDenegadoException extends SecurityException {
     public AccesoDenegadoException(String mensaje, Throwable causa) {
         super(mensaje, causa);
     }
-}
+}

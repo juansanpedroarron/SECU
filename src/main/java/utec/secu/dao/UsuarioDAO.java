@@ -5,6 +5,7 @@ import utec.secu.factory.PerfilUsuarioFactory;
 import utec.secu.modelo.Usuario;
 import utec.secu.seguridad.ServicioCifrado;
 
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,166 +14,52 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Patrón DAO (Data Access Object):
- * Objeto de acceso a datos responsable de la persistencia de la entidad {@link Usuario}
- * en la base de datos PostgreSQL.
+ * Patrón DAO: acceso a datos de los usuarios (CU01 y CU03).
  * <p>
- * Centraliza las operaciones CRUD, autenticación, restablecimiento de credenciales y
- * consultas sobre la tabla {@code usuarios} y sus tablas secundarias ({@code tele_usuarios},
- * {@code administradores}, {@code eval_externos}).
+ * Trabaja sobre {@code usuarios}, {@code tele_usuarios} y los perfiles
+ * ({@code administradores}, {@code eval_externos}).
+ * Las contraseñas se guardan cifradas con {@link ServicioCifrado}.
+ * Las operaciones que escriben en más de una tabla (crear y modificar) van en una sola
+ * transacción, escrita a mano con setAutoCommit, commit y rollback.
  * </p>
  *
  * @author Grupo 10 - ANGLO Deploy
- * @version 2.0
- * @see Usuario
- * @see ServicioCifrado
- * @see PerfilUsuarioFactory
+ * @version 3.0
  */
 public class UsuarioDAO {
 
+    private static final String CARACTERES_CLAVE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom AZAR = new SecureRandom();
+    private static final String SELECT_USUARIO =
+            "SELECT u.id_usuario, u.ci, u.correo, u.nombre, u.apellido, u.rol, u.estado, u.req_cam_clave, "
+            + "u.nacionalidad, u.calle, u.num_domicilio, "
+            + "(SELECT t.num_telefono FROM tele_usuarios t WHERE t.id_usuario = u.id_usuario "
+            + " ORDER BY t.id_tele_usuario LIMIT 1) AS telefono "
+            + "FROM usuarios u ";
+
+    // =========================================================================
+    // 1. AUTENTICACIÓN Y CONTRASEÑAS (CU01)
+    // =========================================================================
+
     /**
-     * Autentica a un usuario verificando correo electrónico y contraseña.
-     * Transforma la contraseña ingresada en texto plano a su hash SHA-256 mediante
-     * {@link ServicioCifrado#hashPassword(String)} antes de ejecutar la consulta SQL.
+     * Autentica a un usuario Activo por correo y contraseña.
      *
-     * @param correo      Correo electrónico registrado del usuario.
-     * @param contrasenia Contraseña ingresada en texto plano.
-     * @return Objeto {@link Usuario} cargado con los datos de sesión si la autenticación es exitosa y el estado es 'Activo'; {@code null} en caso contrario.
-     * @throws SQLException Si ocurre un error de comunicación o consulta con la base de datos PostgreSQL.
+     * @return El usuario autenticado, o {@code null} si las credenciales no coinciden o está Inactivo.
      */
     public Usuario autenticar(String correo, String contrasenia) throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
-        String sql = "SELECT ci, correo, nombre, apellido, rol, estado, req_cam_clave "
-                + "FROM usuarios WHERE correo = ? AND contrasenia = ? AND estado = 'Activo'";
-
+        String sql = SELECT_USUARIO + "WHERE u.correo = ? AND u.contrasenia = ? AND u.estado = 'Activo'";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, correo);
             ps.setString(2, ServicioCifrado.hashPassword(contrasenia));
-
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return new Usuario(
-                            rs.getString("ci"),
-                            rs.getString("correo"),
-                            rs.getString("nombre"),
-                            rs.getString("apellido"),
-                            rs.getString("rol"),
-                            rs.getString("estado"),
-                            rs.getBoolean("req_cam_clave")
-                    );
-                }
-            }
+            return leerUno(ps);
         }
-        return null;
     }
 
-    /**
-     * Obtiene la lista completa de todos los usuarios registrados en el sistema,
-     * ordenados alfabéticamente por apellido y nombre.
-     *
-     * @return Lista de objetos {@link Usuario} registrados en PostgreSQL.
-     * @throws SQLException Si ocurre un error al ejecutar la consulta SQL.
-     */
-    public List<Usuario> listarTodos() throws SQLException {
-        Connection con = ConexionBD.getInstancia().getConnection();
-        String sql = "SELECT ci, correo, nombre, apellido, rol, estado, req_cam_clave "
-                + "FROM usuarios ORDER BY apellido, nombre";
-        List<Usuario> usuarios = new ArrayList<>();
-
-        try (PreparedStatement ps = con.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                usuarios.add(new Usuario(
-                        rs.getString("ci"),
-                        rs.getString("correo"),
-                        rs.getString("nombre"),
-                        rs.getString("apellido"),
-                        rs.getString("rol"),
-                        rs.getString("estado"),
-                        rs.getBoolean("req_cam_clave")
-                ));
-            }
-        }
-        return usuarios;
-    }
-
-    /**
-     * Registra un nuevo usuario activo en el sistema (CU03).
-     * Genera una contraseña temporal, la cifra mediante {@link ServicioCifrado}, inserta los datos
-     * personales en {@code usuarios}, asigna el perfil correspondiente vía {@link PerfilUsuarioFactory}
-     * y registra el teléfono en {@code tele_usuarios}.
-     *
-     * @param ci           Cédula de identidad única.
-     * @param correo       Correo electrónico único.
-     * @param nombre       Nombre del usuario.
-     * @param apellido     Apellido del usuario.
-     * @param nacionalidad Nacionalidad del usuario.
-     * @param calle        Calle de residencia.
-     * @param numDomicilio Número de puerta.
-     * @param telefono     Número de teléfono de contacto (opcional).
-     * @param rol          Rol asignado ("Administrador" o "Evaluador externo").
-     * @return La contraseña temporal generada en texto plano para notificar al usuario.
-     * @throws SQLException Si ocurre una violación de restricción de unicidad (CI/Correo) o falla SQL.
-     */
-    public String crear(String ci, String correo, String nombre, String apellido,
-                        String nacionalidad, String calle, String numDomicilio,
-                        String telefono, String rol) throws SQLException {
-        Connection con = ConexionBD.getInstancia().getConnection();
-
-        String contraseniaTemporal = generarContraseniaTemporal();
-        String contraseniaHash = ServicioCifrado.hashPassword(contraseniaTemporal);
-
-        String sql = "INSERT INTO usuarios "
-                + "(ci, correo, contrasenia, nombre, apellido, nacionalidad, calle, num_domicilio, rol, estado, req_cam_clave) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Activo', TRUE) RETURNING id_usuario";
-
-        long idUsuario;
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, ci);
-            ps.setString(2, correo);
-            ps.setString(3, contraseniaHash);
-            ps.setString(4, nombre);
-            ps.setString(5, apellido);
-            ps.setString(6, nacionalidad);
-            ps.setString(7, calle);
-            ps.setString(8, numDomicilio);
-            ps.setString(9, rol);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                idUsuario = rs.getLong("id_usuario");
-            }
-        }
-
-        // Creación del perfil especializado mediante Factory Method
-        PerfilUsuarioDAO perfilDAO = PerfilUsuarioFactory.crear(rol);
-        perfilDAO.crearPerfil(con, idUsuario);
-
-        // Registro de teléfono en la tabla secundario si se proporcionó
-        if (telefono != null && !telefono.isBlank()) {
-            try (PreparedStatement ps = con.prepareStatement(
-                    "INSERT INTO tele_usuarios (id_usuario, num_telefono) VALUES (?, ?)")) {
-                ps.setLong(1, idUsuario);
-                ps.setString(2, telefono);
-                ps.executeUpdate();
-            }
-        }
-
-        return contraseniaTemporal;
-    }
-
-    /**
-     * Actualiza la contraseña de un usuario determinado y desmarca el indicador de cambio obligatorio.
-     *
-     * @param ci               Cédula de identidad del usuario a actualizar.
-     * @param nuevaContrasenia Nueva contraseña en texto plano que será cifrada.
-     * @return {@code true} si la contraseña fue actualizada correctamente; {@code false} si no se encontró la CI.
-     * @throws SQLException Si ocurre un error en la ejecución del comando SQL UPDATE.
-     */
+    /** Guarda una nueva contraseña elegida por el usuario y quita el cambio obligatorio. */
     public boolean cambiarContrasenia(String ci, String nuevaContrasenia) throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
         String sql = "UPDATE usuarios SET contrasenia = ?, req_cam_clave = FALSE WHERE ci = ?";
-
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, ServicioCifrado.hashPassword(nuevaContrasenia));
             ps.setString(2, ci);
@@ -181,200 +68,273 @@ public class UsuarioDAO {
     }
 
     /**
-     * Busca un usuario activo en el sistema a partir de su correo electrónico.
-     * Utilizado en el flujo de solicitud de recuperación de contraseña.
+     * Genera una contraseña temporal para un usuario Activo y le exige cambiarla al ingresar.
      *
-     * @param correo Correo electrónico a consultar.
-     * @return Objeto {@link Usuario} si existe y su estado es 'Activo'; {@code null} en caso contrario.
-     * @throws SQLException Si ocurre un error al consultar la base de datos.
-     */
-    public Usuario buscarPorCorreoActivo(String correo) throws SQLException {
-        Connection con = ConexionBD.getInstancia().getConnection();
-        String sql = "SELECT ci, correo, nombre, apellido, rol, estado, req_cam_clave "
-                + "FROM usuarios WHERE correo = ? AND estado = 'Activo'";
-
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, correo);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return new Usuario(
-                            rs.getString("ci"),
-                            rs.getString("correo"),
-                            rs.getString("nombre"),
-                            rs.getString("apellido"),
-                            rs.getString("rol"),
-                            rs.getString("estado"),
-                            rs.getBoolean("req_cam_clave")
-                    );
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Restablece la contraseña de un usuario especifico generando una nueva clave temporal
-     * y marcando la cuenta para requerir cambio obligatorio en el siguiente ingreso.
-     *
-     * @param ci Cédula de identidad del usuario al que se le restablecerá la contraseña.
-     * @return Contraseña temporal generada en texto plano.
-     * @throws SQLException Si ocurre un error al actualizar el registro en PostgreSQL.
+     * @return La contraseña temporal en texto plano, para enviarla por correo;
+     *         {@code null} si el usuario no existe o no está Activo.
      */
     public String restablecerContrasenia(String ci) throws SQLException {
+        String temporal = generarContraseniaTemporal();
         Connection con = ConexionBD.getInstancia().getConnection();
-        String contraseniaTemporal = generarContraseniaTemporal();
-        String hash = ServicioCifrado.hashPassword(contraseniaTemporal);
-
-        String sql = "UPDATE usuarios SET contrasenia = ?, req_cam_clave = TRUE WHERE ci = ?";
+        String sql = "UPDATE usuarios SET contrasenia = ?, req_cam_clave = TRUE WHERE ci = ? AND estado = 'Activo'";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, hash);
+            ps.setString(1, ServicioCifrado.hashPassword(temporal));
             ps.setString(2, ci);
-            ps.executeUpdate();
+            return ps.executeUpdate() > 0 ? temporal : null;
         }
-        return contraseniaTemporal;
     }
 
     /**
-     * Obtiene los datos detallados de un usuario buscando por su cédula de identidad,
-     * incluyendo domicilio y teléfono primario.
+     * Recuperación de contraseña (CU01): genera una contraseña temporal y la escribe sobre la
+     * anterior, que deja de funcionar. Al ingresar con ella, el usuario debe definir una nueva,
+     * así que la temporal sirve una sola vez. Solo aplica a usuarios Activos, de cualquier rol.
      *
-     * @param ci Cédula de identidad a consultar.
-     * @return Objeto {@link Usuario} completo con sus atributos de domicilio; {@code null} si no existe.
-     * @throws SQLException Si ocurre un error en la consulta JDBC.
+     * @return La contraseña temporal en texto plano, para enviarla por correo;
+     *         {@code null} si no hay un usuario Activo con ese correo.
      */
+    public String recuperarContrasenia(String correo) throws SQLException {
+        String temporal = generarContraseniaTemporal();
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = "UPDATE usuarios SET contrasenia = ?, req_cam_clave = TRUE "
+                + "WHERE lower(correo) = lower(?) AND estado = 'Activo'";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, ServicioCifrado.hashPassword(temporal));
+            ps.setString(2, correo);
+            return ps.executeUpdate() > 0 ? temporal : null;
+        }
+    }
+
+    // =========================================================================
+    // 2. GESTIÓN DE USUARIOS (CU03)
+    // =========================================================================
+
+    /** @return Todos los usuarios, ordenados por apellido y nombre. */
+    public List<Usuario> listarTodos() throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        List<Usuario> usuarios = new ArrayList<>();
+        try (PreparedStatement ps = con.prepareStatement(SELECT_USUARIO + "ORDER BY u.apellido, u.nombre");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                usuarios.add(mapear(rs));
+            }
+        }
+        return usuarios;
+    }
+
+    /** @return El usuario con esa cédula, con sus datos de contacto, o {@code null} si no existe. */
     public Usuario buscarPorCi(String ci) throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
-        String sql = "SELECT u.ci, u.correo, u.nombre, u.apellido, u.rol, u.estado, u.req_cam_clave, "
-                + "u.nacionalidad, u.calle, u.num_domicilio, "
-                + "(SELECT t.num_telefono FROM tele_usuarios t WHERE t.id_usuario = u.id_usuario "
-                + " ORDER BY t.id_tele_usuario LIMIT 1) AS telefono "
-                + "FROM usuarios u WHERE u.ci = ?";
-
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
+        try (PreparedStatement ps = con.prepareStatement(SELECT_USUARIO + "WHERE u.ci = ?")) {
             ps.setString(1, ci);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return new Usuario(
-                            rs.getString("ci"),
-                            rs.getString("correo"),
-                            rs.getString("nombre"),
-                            rs.getString("apellido"),
-                            rs.getString("rol"),
-                            rs.getString("estado"),
-                            rs.getBoolean("req_cam_clave"),
-                            rs.getString("nacionalidad"),
-                            rs.getString("calle"),
-                            rs.getString("num_domicilio"),
-                            rs.getString("telefono")
-                    );
-                }
-            }
+            return leerUno(ps);
         }
-        return null;
+    }
+
+    /** @return {@code true} si ya existe un usuario con esa cédula. */
+    public boolean existeCi(String ci) throws SQLException {
+        return existe("SELECT 1 FROM usuarios WHERE ci = ?", ci, null);
     }
 
     /**
-     * Modifica los datos personales, de contacto y el rol de un usuario registrado.
-     * Si el rol cambia, se reconstruye su perfil especializado mediante {@link PerfilUsuarioFactory}.
-     *
-     * @param ci           Cédula de identidad del usuario a modificar.
-     * @param correo       Nuevo correo electrónico.
-     * @param nombre       Nuevo nombre.
-     * @param apellido     Nuevo apellido.
-     * @param nacionalidad Nueva nacionalidad.
-     * @param calle        Nueva calle.
-     * @param numDomicilio Nuevo número de puerta.
-     * @param telefono     Nuevo teléfono de contacto.
-     * @param rolNuevo     Nuevo rol asignado ("Administrador" o "Evaluador externo").
-     * @return {@code true} si el usuario fue localizado y modificado; {@code false} en caso contrario.
-     * @throws SQLException Si ocurre una falla en la transacción SQL o duplicación de correo.
+     * @param ciExcluida Cédula del usuario que se está modificando, para no compararlo consigo mismo;
+     *                   {@code null} en un alta.
+     * @return {@code true} si otro usuario ya tiene ese correo.
      */
-    public boolean modificar(String ci, String correo, String nombre, String apellido,
-                             String nacionalidad, String calle, String numDomicilio,
-                             String telefono, String rolNuevo) throws SQLException {
+    public boolean existeCorreo(String correo, String ciExcluida) throws SQLException {
+        if (ciExcluida == null) {
+            return existe("SELECT 1 FROM usuarios WHERE lower(correo) = lower(?)", correo, null);
+        }
+        return existe("SELECT 1 FROM usuarios WHERE lower(correo) = lower(?) AND ci <> ?", correo, ciExcluida);
+    }
+
+    /**
+     * Registra un usuario con su perfil y su teléfono, en una sola transacción.
+     * Si es Activo, genera una contraseña temporal; si es Inactivo, guarda una clave
+     * aleatoria que nadie conoce, porque solo los usuarios activos reciben credenciales.
+     *
+     * @return La contraseña temporal en texto plano si el usuario es Activo; {@code null} si es Inactivo.
+     */
+    public String crear(Usuario u) throws SQLException {
+        boolean activo = "Activo".equals(u.getEstado());
+        String temporal = generarContraseniaTemporal();
+        String clave = activo ? temporal : generarContraseniaTemporal() + generarContraseniaTemporal();
+
         Connection con = ConexionBD.getInstancia().getConnection();
-
-        long idUsuario;
-        String sqlBuscarId = "SELECT id_usuario FROM usuarios WHERE ci = ?";
-        try (PreparedStatement ps = con.prepareStatement(sqlBuscarId)) {
-            ps.setString(1, ci);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) {
-                    return false;
+        con.setAutoCommit(false);      // empieza la transacción: nada se guarda todavía
+        try {
+            long idUsuario;
+            String sql = "INSERT INTO usuarios (ci, correo, contrasenia, nombre, apellido, nacionalidad, calle, "
+                    + "num_domicilio, rol, estado, req_cam_clave) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE) "
+                    + "RETURNING id_usuario";
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setString(1, u.getCi());
+                ps.setString(2, u.getCorreo());
+                ps.setString(3, ServicioCifrado.hashPassword(clave));
+                ps.setString(4, u.getNombre());
+                ps.setString(5, u.getApellido());
+                ps.setString(6, u.getNacionalidad());
+                ps.setString(7, vacioANull(u.getCalle()));
+                ps.setString(8, vacioANull(u.getNumDomicilio()));
+                ps.setString(9, u.getRol());
+                ps.setString(10, u.getEstado());
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    idUsuario = rs.getLong("id_usuario");
                 }
-                idUsuario = rs.getLong("id_usuario");
             }
+            // Patrón Factory Method: el perfil correspondiente al rol
+            PerfilUsuarioFactory.crear(u.getRol()).crearPerfil(con, idUsuario);
+            guardarTelefono(con, idUsuario, u.getTelefono());
+            con.commit();              // todo salió bien: se guarda todo junto
+        } catch (SQLException ex) {
+            con.rollback();            // algo falló: se deshace todo
+            throw ex;
+        } finally {
+            con.setAutoCommit(true);   // la conexión vuelve a guardar cada consulta sola
         }
-
-        String sqlUpdate = "UPDATE usuarios SET correo = ?, nombre = ?, apellido = ?, "
-                + "nacionalidad = ?, calle = ?, num_domicilio = ?, rol = ? WHERE ci = ?";
-        try (PreparedStatement ps = con.prepareStatement(sqlUpdate)) {
-            ps.setString(1, correo);
-            ps.setString(2, nombre);
-            ps.setString(3, apellido);
-            ps.setString(4, nacionalidad);
-            ps.setString(5, calle);
-            ps.setString(6, numDomicilio);
-            ps.setString(7, rolNuevo);
-            ps.setString(8, ci);
-            ps.executeUpdate();
-        }
-
-        // Actualización de teléfono
-        if (telefono != null && !telefono.isBlank()) {
-            try (PreparedStatement psDel = con.prepareStatement("DELETE FROM tele_usuarios WHERE id_usuario = ?")) {
-                psDel.setLong(1, idUsuario);
-                psDel.executeUpdate();
-            }
-            try (PreparedStatement psIns = con.prepareStatement("INSERT INTO tele_usuarios (id_usuario, num_telefono) VALUES (?, ?)")) {
-                psIns.setLong(1, idUsuario);
-                psIns.setString(2, telefono);
-                psIns.executeUpdate();
-            }
-        }
-
-        // Reconfiguración del perfil de rol
-        try (PreparedStatement psDelAdmin = con.prepareStatement("DELETE FROM administradores WHERE id_usuario = ?");
-             PreparedStatement psDelEval = con.prepareStatement("DELETE FROM eval_externos WHERE id_usuario = ?")) {
-            psDelAdmin.setLong(1, idUsuario);
-            psDelAdmin.executeUpdate();
-            psDelEval.setLong(1, idUsuario);
-            psDelEval.executeUpdate();
-        }
-
-        PerfilUsuarioDAO perfilDAO = PerfilUsuarioFactory.crear(rolNuevo);
-        perfilDAO.crearPerfil(con, idUsuario);
-
-        return true;
+        return activo ? temporal : null;
     }
 
     /**
-     * Realiza la baja lógica de un usuario cambiando su estado a 'Inactivo' en la base de datos.
+     * Modifica los datos de un usuario existente; si cambia el rol, rehace su perfil.
+     * Todo en una sola transacción.
      *
-     * @param ci Cédula de identidad del usuario a inhabilitar.
-     * @return {@code true} si se actualizó el estado a 'Inactivo'; {@code false} si no existía la CI.
-     * @throws SQLException Si ocurre un error durante el UPDATE SQL.
+     * @return {@code true} si el usuario existía y se modificó.
      */
+    public boolean modificar(Usuario u) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        con.setAutoCommit(false);      // empieza la transacción: nada se guarda todavía
+        try {
+            long idUsuario;
+            String rolAnterior;
+            try (PreparedStatement ps = con.prepareStatement("SELECT id_usuario, rol FROM usuarios WHERE ci = ?")) {
+                ps.setString(1, u.getCi());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        con.rollback();
+                        return false;  // no existe un usuario con esa cédula
+                    }
+                    idUsuario = rs.getLong("id_usuario");
+                    rolAnterior = rs.getString("rol");
+                }
+            }
+            String sql = "UPDATE usuarios SET correo = ?, nombre = ?, apellido = ?, nacionalidad = ?, "
+                    + "calle = ?, num_domicilio = ?, rol = ? WHERE id_usuario = ?";
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setString(1, u.getCorreo());
+                ps.setString(2, u.getNombre());
+                ps.setString(3, u.getApellido());
+                ps.setString(4, u.getNacionalidad());
+                ps.setString(5, vacioANull(u.getCalle()));
+                ps.setString(6, vacioANull(u.getNumDomicilio()));
+                ps.setString(7, u.getRol());
+                ps.setLong(8, idUsuario);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = con.prepareStatement("DELETE FROM tele_usuarios WHERE id_usuario = ?")) {
+                ps.setLong(1, idUsuario);
+                ps.executeUpdate();
+            }
+            guardarTelefono(con, idUsuario, u.getTelefono());
+            if (!rolAnterior.equals(u.getRol())) {
+                // Cambió el rol: se borra el perfil anterior y se crea el nuevo
+                try (PreparedStatement psA = con.prepareStatement("DELETE FROM administradores WHERE id_usuario = ?");
+                     PreparedStatement psE = con.prepareStatement("DELETE FROM eval_externos WHERE id_usuario = ?")) {
+                    psA.setLong(1, idUsuario);
+                    psA.executeUpdate();
+                    psE.setLong(1, idUsuario);
+                    psE.executeUpdate();
+                }
+                PerfilUsuarioFactory.crear(u.getRol()).crearPerfil(con, idUsuario);
+            }
+            con.commit();              // todo salió bien: se guarda todo junto
+            return true;
+        } catch (SQLException ex) {
+            con.rollback();            // algo falló: se deshace todo
+            throw ex;
+        } finally {
+            con.setAutoCommit(true);   // la conexión vuelve a guardar cada consulta sola
+        }
+    }
+
+    /** Baja lógica: pasa a Inactivo un usuario Activo. @return {@code true} si se actualizó. */
     public boolean inactivar(String ci) throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
-        String sql = "UPDATE usuarios SET estado = 'Inactivo' WHERE ci = ?";
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
+        try (PreparedStatement ps = con.prepareStatement(
+                "UPDATE usuarios SET estado = 'Inactivo' WHERE ci = ? AND estado = 'Activo'")) {
             ps.setString(1, ci);
             return ps.executeUpdate() > 0;
         }
     }
 
     /**
-     * Genera una cadena alfanumérica aleatoria de 8 caracteres para utilizar como contraseña temporal.
+     * Pasa a Activo un usuario Inactivo, con una contraseña temporal nueva que debe cambiar al ingresar.
      *
-     * @return Cadena con la contraseña temporal en texto plano.
+     * @return La contraseña temporal en texto plano, o {@code null} si el usuario no estaba Inactivo.
      */
-    private String generarContraseniaTemporal() {
-        String caracteres = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    public String reactivar(String ci) throws SQLException {
+        String temporal = generarContraseniaTemporal();
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = "UPDATE usuarios SET estado = 'Activo', contrasenia = ?, req_cam_clave = TRUE "
+                + "WHERE ci = ? AND estado = 'Inactivo'";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, ServicioCifrado.hashPassword(temporal));
+            ps.setString(2, ci);
+            return ps.executeUpdate() > 0 ? temporal : null;
+        }
+    }
+
+    // =========================================================================
+    // AUXILIARES
+    // =========================================================================
+
+    private void guardarTelefono(Connection con, long idUsuario, String telefono) throws SQLException {
+        if (telefono == null || telefono.isBlank()) {
+            return;
+        }
+        try (PreparedStatement ps = con.prepareStatement(
+                "INSERT INTO tele_usuarios (id_usuario, num_telefono) VALUES (?, ?)")) {
+            ps.setLong(1, idUsuario);
+            ps.setString(2, telefono);
+            ps.executeUpdate();
+        }
+    }
+
+    private boolean existe(String sql, String valor1, String valor2) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, valor1);
+            if (valor2 != null) {
+                ps.setString(2, valor2);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private Usuario leerUno(PreparedStatement ps) throws SQLException {
+        try (ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? mapear(rs) : null;
+        }
+    }
+
+    private Usuario mapear(ResultSet rs) throws SQLException {
+        return new Usuario((int) rs.getLong("id_usuario"), rs.getString("ci"), rs.getString("correo"),
+                rs.getString("nombre"), rs.getString("apellido"), rs.getString("rol"), rs.getString("estado"),
+                rs.getBoolean("req_cam_clave"), rs.getString("nacionalidad"), rs.getString("calle"),
+                rs.getString("num_domicilio"), rs.getString("telefono"));
+    }
+
+    private static String vacioANull(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    /** @return Una contraseña aleatoria de 8 caracteres, sin letras ni números que se confundan. */
+    private static String generarContraseniaTemporal() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 8; i++) {
-            int indice = (int) (Math.random() * caracteres.length());
-            sb.append(caracteres.charAt(indice));
+            sb.append(CARACTERES_CLAVE.charAt(AZAR.nextInt(CARACTERES_CLAVE.length())));
         }
         return sb.toString();
     }

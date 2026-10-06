@@ -18,4 +18,4 @@ public interface PerfilUsuarioDAO {
      * @throws SQLException Si ocurre un error al crear el registro en la base de datos.
      */
     void crearPerfil(Connection con, long idUsuario) throws SQLException;
-}
+}

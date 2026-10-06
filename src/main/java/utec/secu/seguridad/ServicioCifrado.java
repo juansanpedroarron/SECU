@@ -10,7 +10,7 @@ import java.security.NoSuchAlgorithmException;
  * @author Grupo 10 - ANGLO Deploy
  * @version 2.0
  */
-public class ServicioCifrado {
+public final class ServicioCifrado {
 
     private ServicioCifrado() {
         throw new UnsupportedOperationException("Clase de utilidades; no instanciable.");
