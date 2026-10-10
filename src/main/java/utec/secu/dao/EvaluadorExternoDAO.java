@@ -19,8 +19,9 @@ public class EvaluadorExternoDAO implements PerfilUsuarioDAO {
      */
     public void crearPerfil(Connection con, long idUsuario) throws SQLException {
         String sql = "INSERT INTO eval_externos (id_usuario) VALUES (?)";
-        PreparedStatement ps = con.prepareStatement(sql);
-        ps.setLong(1, idUsuario);
-        ps.executeUpdate();
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, idUsuario);
+            ps.executeUpdate();
+        }
     }
-}
+}

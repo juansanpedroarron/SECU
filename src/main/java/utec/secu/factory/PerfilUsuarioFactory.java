@@ -10,7 +10,11 @@ import utec.secu.dao.PerfilUsuarioDAO;
  * Permite que el código cliente solicite el DAO del perfil sin depender
  * directamente de sus implementaciones concretas.
  */
-public class PerfilUsuarioFactory {
+public final class PerfilUsuarioFactory {
+
+    private PerfilUsuarioFactory() {
+        throw new UnsupportedOperationException("Clase de fábrica; no instanciable.");
+    }
 
     /**
      * Crea el DAO de perfil correspondiente al rol especificado.

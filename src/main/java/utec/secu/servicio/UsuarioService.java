@@ -1,175 +1,366 @@
 package utec.secu.servicio;
 
-import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.OperacionNoPermitidaException;
 import utec.secu.modelo.Usuario;
 import utec.secu.seguridad.SeguridadProxy;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
- * Patrón FACADE (Fachada)
- * Proporciona una interfaz unificada y simplificada para la capa de presentación (consola),
- * ocultando la  coordinación entre el control de seguridad ({@link SeguridadProxy})
- * y la persistencia en Postgre.
+ * Patrón FACADE para CU01 (acceso) y CU03 (gestión de usuarios).
  * <p>
- * Centraliza las reglas de negocio de la gestión de usuarios del sistema SECU.
+ * Es el único punto de entrada de la consola a los usuarios. Aplica todas las reglas de
+ * negocio (formato de cada dato, duplicados, estados, política de contraseñas) antes de
+ * delegar en {@link SeguridadProxy}, y envía por correo simulado las contraseñas
+ * temporales, que nunca se muestran en consola.
  * </p>
-
+ *
  * @author Grupo 10 - ANGLO Deploy
- * @version 1.0
+ * @version 2.0
  */
 public class UsuarioService {
 
-    /** Fachada de seguridad que valida sesiones y roles antes de invocar la persistencia. */
+    // ---------- Mensajes (los mismos que esperan los casos de prueba) ----------
+    public static final String MSG_OBLIGATORIOS = "El correo y la contraseña son campos obligatorios.";
+    public static final String MSG_MINIMO_CLAVE = "La contraseña debe tener al menos 6 caracteres.";
+    public static final String MSG_NO_COINCIDEN = "Las contraseñas no coinciden.";
+    public static final String MSG_RECUPERACION = "Si el correo corresponde a un usuario activo, se generó "
+            + "una nueva contraseña temporal y se envió al correo registrado.";
+    public static final String MSG_NOMBRE = "El Nombre no es válido: debe tener entre 2 y 50 caracteres "
+            + "y solo letras, espacios, apóstrofes o guiones.";
+    public static final String MSG_APELLIDO = "El Apellido no es válido: debe tener entre 2 y 50 caracteres "
+            + "y solo letras, espacios, apóstrofes o guiones.";
+    public static final String MSG_CEDULA = "La Cédula no es válida: debe tener 7 u 8 dígitos, sin puntos ni "
+            + "guion, y un dígito verificador correcto.";
+    public static final String MSG_CEDULA_DUPLICADA = "Ya existe un usuario registrado con esa cédula.";
+    public static final String MSG_CORREO = "El Correo no es válido.";
+    public static final String MSG_CORREO_DUPLICADO = "Ya existe un usuario registrado con ese correo.";
+    public static final String MSG_TELEFONO = "El Teléfono no es válido: solo números, con prefijo + opcional, "
+            + "entre 6 y 20 dígitos.";
+    public static final String MSG_NACIONALIDAD = "La Nacionalidad no es válida: elegí una opción de 1 a 5.";
+    public static final String MSG_CALLE = "La Calle no es válida: debe tener entre 2 y 40 caracteres.";
+    public static final String MSG_NUMERO = "El Número no es válido: debe tener hasta 8 caracteres.";
+    public static final String MSG_ROL = "El Rol no es válido: elegí 1 o 2.";
+    public static final String MSG_ESTADO = "El Estado no es válido: elegí 1 o 2.";
+    public static final String MSG_NO_EXISTE = "No se encontró un usuario con esa cédula.";
+
+    /** Valores permitidos, en el orden en que se muestran (supuestos documentados según la FAQ). */
+    public static final List<String> NACIONALIDADES =
+            List.of("Uruguaya", "Argentina", "Brasileña", "Chilena", "Paraguaya");
+    public static final List<String> ROLES = List.of("Administrador", "Evaluador externo");
+    public static final List<String> ESTADOS = List.of("Activo", "Inactivo");
+
+    private static final Pattern NOMBRE = Pattern.compile("^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ '-]{2,50}$");
+    private static final Pattern CEDULA = Pattern.compile("^\\d{7,8}$");
+    private static final Pattern CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern TELEFONO = Pattern.compile("^\\+?\\d{6,20}$");
+    private static final int[] COEFICIENTES_CI = {2, 9, 8, 7, 6, 3, 4};
+
     private final SeguridadProxy seguridadProxy;
 
-    /**
-     * Constructor por defecto. Inicializa referencia a la capa de seguridad.
-     */
     public UsuarioService() {
         this.seguridadProxy = new SeguridadProxy();
     }
 
     // =========================================================================
-    // 1. AUTENTICACIÓN Y SESIÓN
+    // 1. ACCESO Y CONTRASEÑAS (CU01)
     // =========================================================================
 
     /**
-     * Autentica a un usuario en el sistema verificando sus credenciales.
-     *
-     * @param correo      Correo electrónico del usuario.
-     * @param contrasenia Contraseña ingresada en texto plano.
-     * @return Objeto {@link Usuario} autenticado y activo; o {@code null} si las credenciales son inválidas.
-     * @throws SQLException Si ocurre un error de comunicación con la base de datos.
+     * @return El usuario autenticado, o {@code null} si las credenciales no son válidas o está Inactivo.
+     * @throws DatoInvalidoException Si falta el correo o la contraseña.
      */
     public Usuario autenticar(String correo, String contrasenia) throws SQLException {
-        return seguridadProxy.autenticar(correo, contrasenia);
+        if (correo == null || correo.isBlank() || contrasenia == null || contrasenia.isBlank()) {
+            throw new DatoInvalidoException(MSG_OBLIGATORIOS);
+        }
+        return seguridadProxy.autenticar(correo.trim(), contrasenia);
+    }
+
+    /** @return {@code true} si la contraseña indicada es la vigente del usuario en sesión. */
+    public boolean verificarContraseniaActual(Usuario sesion, String actual) throws SQLException {
+        return actual != null && !actual.isEmpty() && seguridadProxy.autenticar(sesion.getCorreo(), actual) != null;
+    }
+
+    /** Cambia la contraseña del usuario en sesión, aplicando la política de contraseñas. */
+    public void cambiarContrasenia(Usuario sesion, String nueva) throws SQLException {
+        validarNuevaContrasenia(nueva);
+        seguridadProxy.cambiarContrasenia(sesion, sesion.getCi(), nueva);
     }
 
     /**
-     * Localiza un usuario activo por su correo electrónico para iniciar el proceso de recuperación.
-     *
-     * @param correo Correo electrónico a buscar.
-     * @return Objeto {@link Usuario} si existe y está activo; {@code null} en caso contrario.
-     * @throws SQLException Si ocurre un error en la consulta SQL.
+     * Recuperación de contraseña: si el correo es de un usuario Activo, escribe una contraseña
+     * temporal sobre la anterior y la envía por correo. Si no lo es, no hace nada: la consola
+     * muestra siempre el mismo mensaje, para no revelar qué correos existen.
      */
-    public Usuario buscarPorCorreoActivo(String correo) throws SQLException {
-        return seguridadProxy.buscarPorCorreoActivo(correo);
-    }
-
-    /**
-     * Realiza el cambio de contraseña de un usuario validando autorizaciones.
-     *
-     * @param usuarioSesion    Usuario autenticado que solicita el cambio.
-     * @param ciTarget         Cédula de identidad del usuario objetivo.
-     * @param nuevaContrasenia Nueva contraseña a registrar.
-     * @return {@code true} si se actualizó correctamente; {@code false} en caso contrario.
-     * @throws SQLException            Si ocurre un error al actualizar la base de datos.
-     * @throws AccesoDenegadoException Si el usuario en sesión no posee permisos suficientes.
-     */
-    public boolean cambiarContrasenia(Usuario usuarioSesion, String ciTarget, String nuevaContrasenia) throws SQLException {
-        return seguridadProxy.cambiarContrasenia(usuarioSesion, ciTarget, nuevaContrasenia);
+    public void recuperarContrasenia(String correo) throws SQLException {
+        if (correo == null || correo.isBlank()) {
+            return;
+        }
+        String temporal = seguridadProxy.recuperarContrasenia(correo.trim());
+        if (temporal != null) {
+            enviarContraseniaTemporal(correo.trim(), temporal, "Pediste recuperar tu contraseña de SECU.");
+        }
     }
 
     // =========================================================================
     // 2. GESTIÓN DE USUARIOS (CU03)
     // =========================================================================
 
-    /**
-     * Registra un nuevo usuario en el sistema.
-     *
-     * @param usuarioSesion Usuario autenticado que solicita la creación (debe ser Administrador).
-     * @param ci            Cédula de identidad.
-     * @param correo        Correo electrónico.
-     * @param nombre        Nombre del usuario.
-     * @param apellido      Apellido del usuario.
-     * @param nacionalidad  Nacionalidad.
-     * @param calle         Calle de residencia.
-     * @param numDomicilio  Número de puerta.
-     * @param telefono      Teléfono de contacto.
-     * @param rol           Rol asignado ("Administrador" o "Evaluador externo").
-     * @return Contraseña temporal generada en texto plano.
-     * @throws SQLException            Si ocurre duplicación de cédula/correo o falla SQL.
-     * @throws AccesoDenegadoException Si el solicitante no es Administrador.
-     */
-    public String crearUsuario(Usuario usuarioSesion, String ci, String correo, String nombre,
-                               String apellido, String nacionalidad, String calle,
-                               String numDomicilio, String telefono, String rol) throws SQLException {
-        return seguridadProxy.crearUsuario(usuarioSesion, ci, correo, nombre, apellido, nacionalidad, calle, numDomicilio, telefono, rol);
+    public List<Usuario> listarTodosLosUsuarios(Usuario sesion) throws SQLException {
+        return seguridadProxy.listarTodosLosUsuarios(sesion);
     }
 
     /**
-     * Modifica la información personal y el rol de un usuario existente.
-     *
-     * @param usuarioSesion Usuario autenticado que solicita la modificación (debe ser Administrador).
-     * @param ci            Cédula de identidad del usuario a modificar.
-     * @param correo        Nuevo correo.
-     * @param nombre        Nuevo nombre.
-     * @param apellido      Nuevo apellido.
-     * @param nacionalidad  Nueva nacionalidad.
-     * @param calle         Nueva calle.
-     * @param numDomicilio  Nuevo número de puerta.
-     * @param telefono      Nuevo teléfono.
-     * @param rolNuevo      Nuevo rol asignado.
-     * @return {@code true} si fue modificado; {@code false} si no se encontró el usuario.
-     * @throws SQLException            Si ocurre una falla en la transacción SQL.
-     * @throws AccesoDenegadoException Si el solicitante no es Administrador.
+     * @return El usuario con esa cédula.
+     * @throws DatoInvalidoException Si no existe.
      */
-    public boolean modificarUsuario(Usuario usuarioSesion, String ci, String correo, String nombre,
-                                    String apellido, String nacionalidad, String calle,
-                                    String numDomicilio, String telefono, String rolNuevo) throws SQLException {
-        return seguridadProxy.modificarUsuario(usuarioSesion, ci, correo, nombre, apellido, nacionalidad, calle, numDomicilio, telefono, rolNuevo);
+    public Usuario obtenerUsuario(Usuario sesion, String ci) throws SQLException {
+        Usuario u = seguridadProxy.buscarPorCi(sesion, ci == null ? "" : ci.trim());
+        if (u == null) {
+            throw new DatoInvalidoException(MSG_NO_EXISTE);
+        }
+        return u;
+    }
+
+    /** @throws DatoInvalidoException Si ya hay un usuario con esa cédula. */
+    public void verificarCedulaDisponible(Usuario sesion, String ci) throws SQLException {
+        if (seguridadProxy.existeCi(sesion, ci)) {
+            throw new DatoInvalidoException(MSG_CEDULA_DUPLICADA);
+        }
     }
 
     /**
-     * Realiza la baja lógica de un usuario (cambia su estado a 'Inactivo').
-     *
-     * @param usuarioSesion Usuario autenticado que solicita la baja (debe ser Administrador).
-     * @param ci            Cédula del usuario a dar de baja.
-     * @return {@code true} si fue inactivado; {@code false} en caso contrario.
-     * @throws SQLException            Si ocurre un error en la sentencia SQL.
-     * @throws AccesoDenegadoException Si el solicitante no es Administrador.
+     * @param ciPropia Cédula del usuario que se modifica, o {@code null} en un alta.
+     * @throws DatoInvalidoException Si otro usuario ya tiene ese correo.
      */
-    public boolean darDeBajaUsuario(Usuario usuarioSesion, String ci) throws SQLException {
-        return seguridadProxy.dardeBajaUsuario(usuarioSesion, ci);
+    public void verificarCorreoDisponible(Usuario sesion, String correo, String ciPropia) throws SQLException {
+        if (seguridadProxy.existeCorreo(sesion, correo, ciPropia)) {
+            throw new DatoInvalidoException(MSG_CORREO_DUPLICADO);
+        }
     }
 
     /**
-     * Restablece la contraseña de un usuario mediante la generación de una clave temporal.
+     * Registra un usuario. Si es Activo, le envía la contraseña temporal por correo.
      *
-     * @param usuarioSesion Usuario autenticado que realiza la solicitud.
-     * @param ci            Cédula del usuario objetivo.
-     * @return Nueva contraseña temporal generada.
-     * @throws SQLException            Si ocurre un error al actualizar la base de datos.
-     * @throws AccesoDenegadoException Si el solicitante no posee los permisos requeridos.
+     * @return {@code true} si se envió la contraseña temporal (usuario Activo).
      */
-    public String restablecerContrasenia(Usuario usuarioSesion, String ci) throws SQLException {
-        return seguridadProxy.restablecerContrasenia(usuarioSesion, ci);
+    public boolean crearUsuario(Usuario sesion, Usuario nuevo) throws SQLException {
+        validarDatosPersonales(nuevo);
+        if (!validarCedula(nuevo.getCi()).equals(nuevo.getCi())) {
+            throw new DatoInvalidoException(MSG_CEDULA);   // la cédula llega sin espacios ni puntos
+        }
+        if (!NACIONALIDADES.contains(nuevo.getNacionalidad())) {
+            throw new DatoInvalidoException(MSG_NACIONALIDAD);
+        }
+        if (!ROLES.contains(nuevo.getRol())) {
+            throw new DatoInvalidoException(MSG_ROL);
+        }
+        if (!ESTADOS.contains(nuevo.getEstado())) {
+            throw new DatoInvalidoException(MSG_ESTADO);
+        }
+        verificarCedulaDisponible(sesion, nuevo.getCi());
+        verificarCorreoDisponible(sesion, nuevo.getCorreo(), null);
+
+        String temporal = seguridadProxy.crearUsuario(sesion, nuevo);
+        if (temporal == null) {
+            return false;
+        }
+        enviarContraseniaTemporal(nuevo.getCorreo(), temporal, "Se creó tu usuario en SECU.");
+        return true;
     }
 
     /**
-     * Obtiene el listado completo de usuarios registrados.
-     *
-     * @param usuarioSesion Usuario autenticado que realiza la consulta (debe ser Administrador).
-     * @return Lista de objetos {@link Usuario}.
-     * @throws SQLException            Si ocurre un error en la consulta SQL.
-     * @throws AccesoDenegadoException Si el solicitante no es Administrador.
+     * Modifica los datos de un usuario existente. La cédula no se modifica y el estado
+     * se cambia solo con la baja o la reactivación.
      */
-    public List<Usuario> listarTodosLosUsuarios(Usuario usuarioSesion) throws SQLException {
-        return seguridadProxy.listarTodosLosUsuarios(usuarioSesion);
+    public void modificarUsuario(Usuario sesion, Usuario datos) throws SQLException {
+        Usuario actual = obtenerUsuario(sesion, datos.getCi());
+        validarDatosPersonales(datos);
+        if (!NACIONALIDADES.contains(datos.getNacionalidad())
+                && !datos.getNacionalidad().equals(actual.getNacionalidad())) {
+            throw new DatoInvalidoException(MSG_NACIONALIDAD);
+        }
+        if (!ROLES.contains(datos.getRol())) {
+            throw new DatoInvalidoException(MSG_ROL);
+        }
+        verificarCorreoDisponible(sesion, datos.getCorreo(), datos.getCi());
+        if (!seguridadProxy.modificarUsuario(sesion, datos)) {
+            throw new DatoInvalidoException(MSG_NO_EXISTE);
+        }
+    }
+
+    /** Genera una contraseña temporal para un usuario Activo y se la envía por correo. */
+    public void restablecerContrasenia(Usuario sesion, String ci) throws SQLException {
+        Usuario u = obtenerUsuario(sesion, ci);
+        verificarPuedeRestablecer(u);
+        String temporal = seguridadProxy.restablecerContrasenia(sesion, u.getCi());
+        if (temporal == null) {
+            throw new OperacionNoPermitidaException("Solo se puede restablecer la contraseña de un usuario activo.");
+        }
+        enviarContraseniaTemporal(u.getCorreo(), temporal, "Se restableció tu contraseña de SECU.");
+    }
+
+    /** Baja lógica: pasa un usuario Activo a Inactivo. */
+    public void darDeBaja(Usuario sesion, String ci) throws SQLException {
+        Usuario u = obtenerUsuario(sesion, ci);
+        verificarPuedeDarDeBaja(u);
+        if (!seguridadProxy.darDeBajaUsuario(sesion, u.getCi())) {
+            throw new OperacionNoPermitidaException("Solo se puede dar de baja a un usuario activo.");
+        }
+    }
+
+    /** Pasa un usuario Inactivo a Activo y le envía una contraseña temporal nueva. */
+    public void reactivar(Usuario sesion, String ci) throws SQLException {
+        Usuario u = obtenerUsuario(sesion, ci);
+        verificarPuedeReactivar(u);
+        String temporal = seguridadProxy.reactivarUsuario(sesion, u.getCi());
+        if (temporal == null) {
+            throw new OperacionNoPermitidaException("Solo se puede reactivar a un usuario inactivo.");
+        }
+        enviarContraseniaTemporal(u.getCorreo(), temporal, "Se reactivó tu usuario de SECU.");
+    }
+
+    /** @throws OperacionNoPermitidaException Si el usuario no está Activo. */
+    public static void verificarPuedeRestablecer(Usuario u) {
+        if (!"Activo".equals(u.getEstado())) {
+            throw new OperacionNoPermitidaException("Solo se puede restablecer la contraseña de un usuario activo.");
+        }
+    }
+
+    /** @throws OperacionNoPermitidaException Si el usuario no está Activo. */
+    public static void verificarPuedeDarDeBaja(Usuario u) {
+        if (!"Activo".equals(u.getEstado())) {
+            throw new OperacionNoPermitidaException("Solo se puede dar de baja a un usuario activo.");
+        }
+    }
+
+    /** @throws OperacionNoPermitidaException Si el usuario no está Inactivo. */
+    public static void verificarPuedeReactivar(Usuario u) {
+        if (!"Inactivo".equals(u.getEstado())) {
+            throw new OperacionNoPermitidaException("Solo se puede reactivar a un usuario inactivo.");
+        }
+    }
+
+    // =========================================================================
+    // VALIDACIONES DE DATOS (también las usa la consola al pedir cada dato)
+    // =========================================================================
+
+    public static void validarNuevaContrasenia(String nueva) {
+        if (nueva == null || nueva.length() < 6) {
+            throw new DatoInvalidoException(MSG_MINIMO_CLAVE);
+        }
+    }
+
+    public static void validarConfirmacion(String nueva, String confirmacion) {
+        if (!nueva.equals(confirmacion)) {
+            throw new DatoInvalidoException(MSG_NO_COINCIDEN);
+        }
+    }
+
+    public static String validarNombre(String texto) {
+        return validar(texto, NOMBRE, MSG_NOMBRE);
+    }
+
+    public static String validarApellido(String texto) {
+        return validar(texto, NOMBRE, MSG_APELLIDO);
+    }
+
+    public static String validarCedula(String texto) {
+        String ci = texto == null ? "" : texto.trim();
+        if (!CEDULA.matcher(ci).matches() || !digitoVerificadorCorrecto(ci)) {
+            throw new DatoInvalidoException(MSG_CEDULA);
+        }
+        return ci;
+    }
+
+    public static String validarCorreo(String texto) {
+        String correo = validar(texto, CORREO, MSG_CORREO);
+        if (correo.length() > 100) {
+            throw new DatoInvalidoException(MSG_CORREO);
+        }
+        return correo;
+    }
+
+    /** @return El teléfono, o cadena vacía si se dejó en blanco (es opcional). */
+    public static String validarTelefono(String texto) {
+        String tel = texto == null ? "" : texto.trim();
+        return tel.isEmpty() ? "" : validar(tel, TELEFONO, MSG_TELEFONO);
+    }
+
+    /** @return La calle, o cadena vacía si se dejó en blanco (es opcional). */
+    public static String validarCalle(String texto) {
+        String calle = texto == null ? "" : texto.trim();
+        if (!calle.isEmpty() && (calle.length() < 2 || calle.length() > 40)) {
+            throw new DatoInvalidoException(MSG_CALLE);
+        }
+        return calle;
+    }
+
+    /** @return El número de puerta, o cadena vacía si se dejó en blanco (es opcional). */
+    public static String validarNumero(String texto) {
+        String numero = texto == null ? "" : texto.trim();
+        if (numero.length() > 8) {
+            throw new DatoInvalidoException(MSG_NUMERO);
+        }
+        return numero;
     }
 
     /**
-     * Busca los datos de un usuario por su cédula de identidad.
+     * Elige un valor de una lista numerada desde 1.
      *
-     * @param usuarioSesion Usuario autenticado que realiza la búsqueda.
-     * @param ci            Cédula a consultar.
-     * @return Objeto {@link Usuario} localizado, o {@code null} si no existe.
-     * @throws SQLException            Si ocurre un error durante la consulta SQL.
-     * @throws AccesoDenegadoException Si el solicitante no es Administrador.
+     * @throws DatoInvalidoException Con el mensaje indicado si la opción no existe.
      */
-    public Usuario buscarPorCi(Usuario usuarioSesion, String ci) throws SQLException {
-        return seguridadProxy.buscarPorCi(usuarioSesion, ci);
+    public static String elegirDeLista(String opcion, List<String> valores, String mensaje) {
+        try {
+            int n = Integer.parseInt(opcion == null ? "" : opcion.trim());
+            if (n >= 1 && n <= valores.size()) {
+                return valores.get(n - 1);
+            }
+        } catch (NumberFormatException ex) {
+            // se informa abajo
+        }
+        throw new DatoInvalidoException(mensaje);
+    }
+
+    /**
+     * Dígito verificador de la cédula uruguaya: los 7 dígitos (completando con 0 a la
+     * izquierda) se multiplican por 2, 9, 8, 7, 6, 3 y 4; el verificador es lo que le falta
+     * a la suma para llegar a la siguiente decena.
+     */
+    public static boolean digitoVerificadorCorrecto(String ci) {
+        String ocho = String.format("%8s", ci).replace(' ', '0');
+        int suma = 0;
+        for (int i = 0; i < 7; i++) {
+            suma += (ocho.charAt(i) - '0') * COEFICIENTES_CI[i];
+        }
+        return (10 - suma % 10) % 10 == ocho.charAt(7) - '0';
+    }
+
+    private static String validar(String texto, Pattern patron, String mensaje) {
+        String valor = texto == null ? "" : texto.trim();
+        if (!patron.matcher(valor).matches()) {
+            throw new DatoInvalidoException(mensaje);
+        }
+        return valor;
+    }
+
+    private static void validarDatosPersonales(Usuario u) {
+        u.setNombre(validarNombre(u.getNombre()));
+        u.setApellido(validarApellido(u.getApellido()));
+        u.setCorreo(validarCorreo(u.getCorreo()));
+        u.setTelefono(validarTelefono(u.getTelefono()));
+        u.setCalle(validarCalle(u.getCalle()));
+        u.setNumDomicilio(validarNumero(u.getNumDomicilio()));
+    }
+
+    private static void enviarContraseniaTemporal(String correo, String temporal, String motivo) {
+        ServicioCorreo.enviar(correo, "SECU - Contraseña temporal",
+                motivo + System.lineSeparator()
+                + "Tu contraseña temporal es: " + temporal + System.lineSeparator()
+                + "Al ingresar vas a tener que definir una contraseña nueva.");
     }
 }
