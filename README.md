@@ -1,105 +1,217 @@
 # SECU — Sistema de Evaluación de Convocatorias UTEC
-**Licenciatura en Tecnologías de la Información — UTEC (Generación 2026)**  
+
+**Licenciatura en Tecnologías de la Información — UTEC (Generación 2026)**
 **Grupo 10 — ANGLO Deploy**
 
 ---
 
-## Descripción del Proyecto
-**SECU** es una plataforma de software desarrollada en Java y PostgreSQL concebida para centralizar, automatizar y auditar el proceso de postulación, evaluación y selección de becas académicas de la Universidad Tecnológica (UTEC).
+## Descripción del proyecto
+
+SECU es una aplicación de consola desarrollada en Java 17 y PostgreSQL 16 que centraliza la gestión del proceso de postulación, evaluación y selección de becas académicas de la Universidad Tecnológica (UTEC).
+
+Esta entrega corresponde a la **Etapa 2 — Programación**: primera versión funcional del sistema con los módulos asignados al Grupo 10 implementados e integrados.
 
 ---
 
-## Integrantes del Equipo (ANGLO Deploy)
-* **Jorge Pedreira** — Java Developer (Apoyo)
-* **Steven Cecilia** — DBA & Base de Datos
-* **Juan San Pedro** — Java Developer (Líder)
-* **Facundo Fernández** — Software QA & Testing
-* **Rocio Cortazzo** — Líder de Proyecto & Coordinación QA
+## Integrantes del equipo (ANGLO Deploy)
+
+| Integrante | Rol |
+| :--- | :--- |
+| Juan San Pedro | Java Developer (Líder) |
+| Jorge Pedreira | Java Developer |
+| Steven Cecilia | DBA y Base de Datos |
+| Facundo Fernández | Software QA y Testing |
+| Rocío Cortazzo | Líder de Proyecto y Coordinación QA |
 
 ---
 
-## Módulos Implementados
-El sistema cubre los 4 módulos funcionales asignados al Grupo 10:
+## Módulos desarrollados
 
-1. **CU01 – Autenticación y Gestión de Sesión:**
-    * Inicio de sesión seguro con control de estado ('Activo'/'Inactivo') y rol.
-    * Obligatoriedad de cambio de contraseña en primer ingreso o tras restablecimiento (control mediante campo `requiere_cambio_clave`).
-    * Flujo de recuperación de contraseña con generación de clave temporal.
-2. **CU03 – Gestión de Usuarios y Credenciales Iniciales:**
-    * Registro, modificación y baja lógica (inactivación) de Administradores y Evaluadores Externos.
-    * Validación de unicidad de cédula (con DV) y correo electrónico.
-    * Asignación automática de perfiles especializados.
-3. **CU08 – Asignación de Evaluadores:**
-    * Designación de duplas de evaluadores externos por postulación.
-4. **CU09 – Rúbrica de Evaluación:**
-    * Calificación cuantitativa por criterios y ponderación automática sobre las 6 secciones fijas de la rúbrica (suma del 100%).
+Al Grupo 10 le corresponden cuatro módulos. En esta etapa se entregan **tres módulos funcionales**:
 
-### Módulos Opcionales Integrados
-5. **CU06 – Gestión de Documentos Adjuntos (Opcional):**
-    * Carga, conservación y validación de archivos en formato PDF (límite de 10 MB) para respaldo de las postulaciones.
-6. **CU11 – Registro del Orden Final CES (Opcional):**
-    * Registro de la prelación definitiva determinada por el Consejo de Enseñanza Superior (CES) con justificación obligatoria cuando difiere del orden calculado por SECU.
-7. **CU12 – Vista Consolidada y Reportes (Opcional):**
-    * Panel integral de consulta del ciclo completo de evaluación y exportación de datos a planillas Excel.
+### 1. Gestión de roles y acceso a funcionalidades (CU01) — Implementado
 
----
+- Inicio de sesión por correo y contraseña, con control de estado (Activo / Inactivo) y rol.
+- Cambio de contraseña obligatorio en el primer ingreso o tras un restablecimiento, controlado por el campo `req_cam_clave`.
+- Recuperación de contraseña ("Olvidé mi contraseña") con generación de clave temporal, disponible para cualquier rol.
+- Cambio de contraseña propia, previa verificación de la contraseña vigente.
+- Cierre de sesión y menú diferenciado según el rol.
 
-## Patrones de Diseño Implementados
+### 2. Gestión de usuarios (CU03) — Implementado
 
-El sistema implementa una arquitectura orientada a objetos desacoplada mediante **4 patrones de diseño**:
+- Alta, consulta, modificación, baja lógica (inactivación) y reactivación de usuarios.
+- Validación de unicidad de cédula y correo electrónico.
+- Validación de cédula uruguaya con dígito verificador.
+- Asignación automática del perfil especializado (Administrador o Evaluador externo).
+- Generación y envío de contraseña temporal al crear, restablecer o reactivar un usuario.
 
-| Patrón | Nivel de Pauta | Clase(s) Participante(s) | Funcionalidad y Justificación Técnica |
-| :--- | :--- | :--- | :--- |
-| **Singleton** | Mínimo Requerido | `ConexionBD` | Garantiza una **única instancia activa de conexión JDBC** hacia la base de datos PostgreSQL, gestionando eficientemente el ciclo de vida del recurso. |
-| **Factory Method** | Mínimo Requerido | `PerfilUsuarioFactory`, `PerfilUsuarioDAO` | Encapsula la lógica de creación de objetos DAO de perfil específicos (`AdministradorDAO` o `EvaluadorExternoDAO`) según el rol del usuario. |
-| **Proxy** | Nivel Esperado | `SeguridadProxy` | Intercepta todas las operaciones hacia la capa de datos. **Valida sesión activa y autoriza permisos de Administrador** antes de delegar la ejecución a `UsuarioDAO`. Lanza `AccesoDenegadoException` ante accesos no autorizados. |
-| **Facade** *(Fachada / Servicio)* | **Supera las Expectativas** | `UsuarioService` | Proporciona una **interfaz unificada para la consola (`Main`)**, ocultando la coordinación interna entre la seguridad (`SeguridadProxy`) y la persistencia (`UsuarioDAO`), logrando un desacoplamiento total de la capa de presentación. |
+### 3. Gestión y revisión de postulaciones (CU07) — Implementado
+
+- Listado de postulaciones y búsqueda por los ocho filtros previstos: convocatoria, postulante, correo electrónico, documento de identidad, tutor, grupo de investigación, estado y rango de fechas.
+- Consulta del detalle de una postulación, con sus datos de CU05, los documentos adjuntos de CU06, los tutores y los evaluadores asignados.
+- Modificación de los datos del proyecto y del tutor principal, habilitada solo mientras la postulación está Registrada o En revisión.
+- Cambio de estado con las transiciones válidas entre los ocho estados definidos, incluidas No elegible y Cancelada.
+- Cancelación de los cambios antes de confirmar.
+
+### 4. Gestión del proceso de evaluación (CU08 y CU09) — En desarrollo
+
+Previsto para la Etapa 3. El modelo de datos ya contempla la asignación de evaluadores, la rúbrica con sus seis secciones ponderadas y el registro de puntajes por criterio.
+
+> Los módulos opcionales (CU06 Documentos adjuntos, CU11 Orden final CES y CU12 Reportes) no están implementados. Sus opciones aparecen en el menú identificadas como "Módulo en desarrollo".
 
 ---
 
-## Cifrado de Contraseñas y Seguridad
-* **Clase responsable:** `ServicioCifrado.java`
-* **Mecanismo:** Servicio aislado que implementa un cifrado artesanal y reversible: cada carácter se desplaza según su posición (`código + (índice + 1)`). `hashPassword` delega en `cifrar`, y `descifrar` aplica la operación inversa. No es un hash criptográfico; se recomienda migrar a BCrypt o Argon2 en un entorno productivo.
-* **Aislamiento:** La lógica de cifrado se encuentra totalmente desvinculada de la interfaz de usuario (`Main`) y de la capa de acceso a datos (`UsuarioDAO`).
-* **Persistencia:** La base de datos PostgreSQL almacena el texto cifrado resultante en la columna `contrasenia` de la tabla `PROYECTO.Usuarios`.
+## Patrones de diseño implementados
+
+| Patrón | Clases participantes | Justificación y uso real |
+| :--- | :--- | :--- |
+| **Singleton**  | `ConexionBD` | Garantiza una única instancia y una única conexión JDBC compartida hacia PostgreSQL. Todos los DAO la obtienen mediante `getInstancia()`, en lugar de abrir una conexión por consulta. |
+| **Factory Method** | `PerfilUsuarioFactory`, `PerfilUsuarioDAO`, `AdministradorDAO`, `EvaluadorExternoDAO` | Encapsula la creación del DAO de perfil que corresponde al rol. Se usa al crear un usuario y al cambiarle el rol, sin que el código cliente dependa de las implementaciones concretas. |
+| **Proxy** | `ProxyBase`, `SeguridadProxy`, `PostulacionProxy` | Intercepta toda llamada hacia los DAO y verifica sesión activa y rol antes de delegar en la base. Un evaluador externo que intente listar usuarios o postulaciones recibe `AccesoDenegadoException`. `ProxyBase` concentra las validaciones comunes a ambos proxys. |
+| **Facade** | `UsuarioService`, `PostulacionService` | Único punto de entrada de los menús hacia el resto del sistema. Aplica las reglas de negocio y oculta la coordinación entre seguridad y persistencia, de modo que la capa de presentación no conoce los DAO. |
 
 ---
 
-## Excepciones Personalizadas
-* **`AccesoDenegadoException`**: Excepción de negocio derivada de `SecurityException`. Se dispara desde el `SeguridadProxy` cuando un usuario intenta ejecutar una acción reservada para Administradores o sin haber iniciado sesión. Es capturada por la consola (`Main`) para informar el error de forma controlada sin detener la ejecución de la aplicación.
+## Organización del proyecto
+
+El código está en `src/main/java`, bajo el paquete raíz `utec.secu`, con responsabilidades separadas por paquete:
+
+| Paquete | Responsabilidad |
+| :--- | :--- |
+| `conexion` | Conexión única a PostgreSQL (`ConexionBD`). |
+| `modelo` | Entidades del dominio: `Usuario`, `Postulacion`, `EstadoPostulacion`. |
+| `dao` | Acceso a datos. **Todo el SQL del sistema está dentro de este paquete.** |
+| `factory` | Creación de los DAO de perfil según el rol. |
+| `seguridad` | Control de acceso (proxys) y cifrado de contraseñas. |
+| `servicio` | Reglas de negocio, validaciones y envío de correo simulado. |
+| `excepciones` | Excepciones de negocio propias. |
+| `ui` | Menús de consola. No contiene reglas de negocio ni SQL. |
+
+Se utilizan colecciones de Java para manejar conjuntos de objetos: `List<Usuario>` y `List<Postulacion>` en los listados, y `Map<Integer, String>` para los catálogos de sedes y departamentos.
 
 ---
 
-## Requisitos e Instalación del Entorno
+## Excepciones personalizadas
 
-### Prerrequisitos
-* Java JDK 17 o superior.
-* Apache Maven 3.8+.
-* Docker & Docker Desktop (recomendado para la base de datos).
+| Excepción | Cuándo se lanza |
+| :--- | :--- |
+| `AccesoDenegadoException` | Un usuario intenta una operación sin sesión activa o sin el rol requerido. La lanzan los proxys. |
+| `DatoInvalidoException` | Un dato ingresado no cumple su formato, longitud, rango o no existe. |
+| `OperacionNoPermitidaException` | La operación es válida en general, pero el estado actual de los datos no la admite (por ejemplo, modificar una postulación ya evaluada). |
+
+Las tres se capturan en los menús y se muestran como mensajes al usuario, sin interrumpir la ejecución.
 
 ---
 
-## Configuración de la Base de Datos (PostgreSQL)
+## Cifrado de contraseñas
 
-### Opción 1: Levantamiento con Docker Compose (Recomendado)
-Desde la raíz del proyecto, ejecutar en la terminal:
+- **Clase responsable:** `ServicioCifrado`, aislada de la interfaz y del acceso a datos.
+- **Mecanismo:** cifrado propio y reversible, en el que cada carácter se desplaza según su posición (`código + (índice + 1)`).
+- **Persistencia:** en la base se almacena únicamente el texto cifrado, en la columna `contrasenia`.
+- **Limitación conocida:** no es un hash criptográfico. En un entorno productivo corresponde migrar a BCrypt o Argon2.
+
+## Envío de correos
+
+El envío de correos está **simulado**: `ServicioCorreo` escribe cada mensaje en el archivo `correos_simulados/bandeja_salida.txt`, que se crea en la carpeta desde donde se ejecuta la aplicación. Las contraseñas temporales nunca se muestran en la consola, de modo que el flujo es equivalente al de un envío real.
+
+---
+
+## Requisitos
+
+- Java JDK 17 o superior
+- Apache Maven 3.8 o superior
+- Docker y Docker Compose (recomendado para la base de datos)
+
+---
+
+## Base de datos
+
+### Opción 1: Docker Compose (recomendado)
+
+Desde la raíz del proyecto:
+
 ```bash
 docker compose up -d
-Parámetros de Conexión:
-Host: localhost
-Puerto: 5432
-Base de datos: secu_db
-Esquema de trabajo: PROYECTO
-Usuario: PROYECTO
-Contraseña: Proyecto2026!
-URL JDBC: jdbc:postgresql://localhost:5432/secu_db?currentSchema="PROYECTO"
-Opción 2: Carga Manual del Script SQL
-Si no se utiliza Docker, ejecutar el script oficial consolidado e idempotente sobre PostgreSQL 16+:
-sql/01-init-secu.sql
-El script recrea el esquema PROYECTO, genera las 24 tablas normalizadas en 3FN y carga las semillas iniciales (incluyendo el usuario Administrador admin@secu.edu.uy con clave Proyecto2026!).
-Ejecución de la Aplicación
-Compilar el proyecto con Maven:
+```
+
+Levanta PostgreSQL 16 y pgAdmin, y ejecuta automáticamente los scripts de la carpeta `sql` en orden.
+
+Para reiniciar la base desde cero:
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+### Opción 2: carga manual
+
+Ejecutar sobre PostgreSQL 16 o superior, en este orden:
+
+1. `sql/01-init-secu.sql` — crea el esquema `PROYECTO`, los dominios, las 24 tablas normalizadas en 3FN, las restricciones y la carga inicial (usuario administrador, sedes, departamentos, tipos de documento y rúbrica).
+2. `sql/02-datos-prueba.sql` — carga datos de prueba para poder demostrar los módulos.
+
+### Parámetros de conexión
+
+| Parámetro | Valor |
+| :--- | :--- |
+| Host | `localhost` |
+| Puerto | `5432` |
+| Base de datos | `secu_db` |
+| Esquema | `PROYECTO` |
+| Usuario | `PROYECTO` |
+| Contraseña | `Proyecto2026!` |
+| URL JDBC | `jdbc:postgresql://localhost:5432/secu_db?currentSchema=%22PROYECTO%22` |
+
+---
+
+## Ejecución
+
+```bash
 mvn clean compile
-Ejecutar la consola interactiva:
 mvn exec:java -Dexec.mainClass="utec.secu.ui.Main"
-(O ejecutar la clase Main.java directamente desde el IDE).
+```
+
+También puede ejecutarse la clase `utec.secu.ui.Main` directamente desde el IDE.
+
+### Usuarios para probar el sistema
+
+Todos los usuarios de prueba tienen la contraseña `Proyecto2026!`.
+
+| Correo | Rol | Estado | Para probar |
+| :--- | :--- | :--- | :--- |
+| `admin@secu.edu.uy` | Administrador | Activo | Gestión de usuarios y de postulaciones |
+| `eval1@utec.edu.uy` | Evaluador externo | Activo | Menú restringido por rol |
+| `eval4@utec.edu.uy` | Evaluador externo | Inactivo | Ingreso rechazado por estado |
+| `carla.diaz@utec.edu.uy` | Evaluador externo | Inactivo | Reactivación de un usuario |
+
+Los datos de prueba incluyen además 14 postulaciones repartidas en cinco estados distintos, dos convocatorias, tutores UTEC, documentos adjuntos y evaluaciones en distintos estados de avance.
+
+---
+
+## Supuestos documentados
+
+Los casos de uso dejan algunos puntos sin definir. El equipo adoptó los siguientes criterios:
+
+| Tema | Supuesto adoptado |
+| :--- | :--- |
+| Nacionalidades | Lista cerrada de cinco opciones: Uruguaya, Argentina, Brasileña, Chilena y Paraguaya. |
+| Domicilio | Calle de 2 a 40 caracteres y número de hasta 8 caracteres; ambos opcionales. |
+| Teléfono | Opcional, solo dígitos, con prefijo internacional opcional, de 6 a 20 dígitos. |
+| Contraseña | Mínimo 6 caracteres. Las temporales son alfanuméricas de 8 caracteres y deben cambiarse al ingresar. |
+| Envío de correo | Simulado en un archivo de texto, según se describe más arriba. |
+| Datos modificables de una postulación | Departamento académico, sede, nombre del proyecto, línea de investigación, grupo de investigación, cantidad de meses y tutor principal. Los datos del postulante y de la convocatoria no se modifican desde CU07. |
+| Grupo de investigación | Se ingresa como texto libre de hasta 100 caracteres, en lugar de la lista cerrada que sugiere CU05. |
+| Tutor principal | Se asigna seleccionando un tutor UTEC ya registrado, identificado por su correo, para preservar la integridad referencial. |
+| Estados En evaluación y Evaluada | No se asignan manualmente: corresponden al avance de las evaluaciones de CU09. |
+| Pesos de la rúbrica (CU09) | 20, 15, 30, 10, 15 y 10 por ciento para las seis secciones, sumando 100. |
+| Escala de puntajes (CU09) | Números enteros del 1 al 5. |
+
+---
+
+## Control de versiones
+
+Repositorio GitLab con flujo de ramas:
+
+- `main` — versión estable.
+- `develop` — rama de integración.
+- `feature/*` — una rama por funcionalidad, integrada a `develop` mediante Merge Request. Por ejemplo, `feature/cu07-postulaciones` y `feature/cambio-contrasenia-cu01`.
