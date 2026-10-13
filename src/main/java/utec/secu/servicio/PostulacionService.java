@@ -35,9 +35,6 @@ public class PostulacionService {
     public static final String MSG_FECHA = "La fecha no es válida: usá el formato dd/mm/aaaa.";
     public static final String MSG_ESTADO_FINAL = "La postulación está en un estado final y no admite cambios.";
     public static final String MSG_NO_MODIFICABLE = "Solo se pueden modificar postulaciones Registradas o En revisión.";
-    public static final String MSG_MESES = "La Cantidad de meses no es válida: debe ser un número entero mayor que 0.";
-    public static final String MSG_TUTOR_INEXISTENTE = "No existe un tutor UTEC registrado con ese correo.";
-    public static final String MSG_TUTOR_ES_COTUTOR = "Ese tutor ya es co-tutor de esta postulación.";
 
     private static final DateTimeFormatter FORMATO_FECHA =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
@@ -123,37 +120,13 @@ public class PostulacionService {
     }
 
     /**
-     * Busca el tutor que pasará a ser el tutor principal.
+     * Guarda el departamento y la sede de la postulación. Son los únicos datos que el
+     * Administrador puede modificar: el resto es la propuesta del postulante (supuesto de CU07).
      *
-     * @return Identificador del tutor.
-     * @throws DatoInvalidoException Si no existe o ya es el co-tutor de la postulación.
-     */
-    public long resolverTutorPrincipal(Usuario sesion, Postulacion p, String correo) throws SQLException {
-        Long id = proxy.buscarTutorPorCorreo(sesion, correo.trim());
-        if (id == null) {
-            throw new DatoInvalidoException(MSG_TUTOR_INEXISTENTE);
-        }
-        if (id.equals(p.getIdCoTutor())) {
-            throw new DatoInvalidoException(MSG_TUTOR_ES_COTUTOR);
-        }
-        return id;
-    }
-
-    /**
-     * Guarda los datos editados y, si se indica, el nuevo tutor principal.
-     *
-     * @param idTutorPrincipal Nuevo tutor principal, o {@code null} si no cambia.
-     * @throws DatoInvalidoException         Si algún dato no es válido.
      * @throws OperacionNoPermitidaException Si la postulación dejó de ser modificable.
      */
-    public void guardarCambios(Usuario sesion, Postulacion p, Long idTutorPrincipal) throws SQLException {
-        validarTexto("Nombre del proyecto", p.getNomProyecto(), 150);
-        validarTexto("Línea de investigación", p.getLinInvestigacion(), 100);
-        validarTexto("Grupo de investigación", p.getGruInvestigacion(), 100);
-        if (p.getCanMeses() <= 0) {
-            throw new DatoInvalidoException(MSG_MESES);
-        }
-        if (!proxy.actualizarDatos(sesion, p, idTutorPrincipal)) {
+    public void guardarCambios(Usuario sesion, Postulacion p) throws SQLException {
+        if (!proxy.actualizarDatos(sesion, p)) {
             throw new OperacionNoPermitidaException(MSG_NO_MODIFICABLE);
         }
     }
@@ -221,27 +194,5 @@ public class PostulacionService {
         } catch (NumberFormatException | NullPointerException ex) {
             throw new DatoInvalidoException(MSG_NO_ENCONTRADA);
         }
-    }
-
-    /** @throws DatoInvalidoException Si no es un entero mayor que 0. */
-    public static int validarMeses(String texto) {
-        try {
-            int meses = Integer.parseInt(texto.trim());
-            if (meses > 0) {
-                return meses;
-            }
-        } catch (NumberFormatException | NullPointerException ex) {
-            // se informa abajo con el mismo mensaje
-        }
-        throw new DatoInvalidoException(MSG_MESES);
-    }
-
-    /** @throws DatoInvalidoException Si el texto está vacío o supera el máximo. */
-    public static String validarTexto(String campo, String valor, int maximo) {
-        String texto = valor == null ? "" : valor.trim();
-        if (texto.isEmpty() || texto.length() > maximo) {
-            throw new DatoInvalidoException(campo + " no es válido: debe tener entre 1 y " + maximo + " caracteres.");
-        }
-        return texto;
     }
 }

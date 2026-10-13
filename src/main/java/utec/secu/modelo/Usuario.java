@@ -6,8 +6,6 @@ package utec.secu.modelo;
  * capas de la aplicación.
  */
 public class Usuario {
-    /** Identificador que asigna la base de datos; una vez guardado el usuario, no cambia. */
-    private final int idUsuario;
     /** Cédula de identidad: identifica al usuario y no cambia nunca, por eso es final y no tiene setter. */
     private final String ci;
     private String correo;
@@ -22,10 +20,9 @@ public class Usuario {
     private String telefono;
 
     /**
-     * Crea un usuario con todos sus datos. Es el constructor completo: los demás lo usan
-     * con los datos que tienen, así las asignaciones están en un solo lugar.
+     * Crea un usuario con todos sus datos. Lo usan {@code UsuarioDAO}, al leer un usuario
+     * de la base, y {@code MenuUsuarios}, para el alta y la modificación.
      *
-     * @param idUsuario           Identificador en la base de datos (0 si todavía no se guardó).
      * @param ci                  Cédula de identidad; no cambia nunca.
      * @param correo              Correo electrónico.
      * @param nombre              Nombre.
@@ -38,10 +35,9 @@ public class Usuario {
      * @param numDomicilio        Número de puerta (opcional).
      * @param telefono            Teléfono (opcional).
      */
-    public Usuario(int idUsuario, String ci, String correo, String nombre, String apellido,
+    public Usuario(String ci, String correo, String nombre, String apellido,
                    String rol, String estado, boolean requiereCambioClave,
                    String nacionalidad, String calle, String numDomicilio, String telefono) {
-        this.idUsuario = idUsuario;
         this.ci = ci;
         this.correo = correo;
         this.nombre = nombre;
@@ -55,35 +51,12 @@ public class Usuario {
         this.telefono = telefono;
     }
 
-    /** Crea un usuario guardado, solo con sus datos básicos. */
-    public Usuario(int idUsuario, String ci, String correo, String nombre, String apellido,
-                   String rol, String estado, boolean requiereCambioClave) {
-        this(idUsuario, ci, correo, nombre, apellido, rol, estado, requiereCambioClave, null, null, null, null);
-    }
-
-    /** Crea un usuario que todavía no fue guardado en la base (identificador 0), con sus datos básicos. */
-    public Usuario(String ci, String correo, String nombre, String apellido,
-                   String rol, String estado, boolean requiereCambioClave) {
-        this(0, ci, correo, nombre, apellido, rol, estado, requiereCambioClave, null, null, null, null);
-    }
-
-    /** Crea un usuario todavía no guardado, con sus datos de contacto (para el alta y la modificación). */
-    public Usuario(String ci, String correo, String nombre, String apellido,
-                   String rol, String estado, boolean requiereCambioClave,
-                   String nacionalidad, String calle, String numDomicilio, String telefono) {
-        this(0, ci, correo, nombre, apellido, rol, estado, requiereCambioClave, nacionalidad, calle, numDomicilio, telefono);
-    }
-
     public String getTelefono() {
         return telefono;
     }
 
     public void setTelefono(String telefono) {
         this.telefono = telefono;
-    }
-
-    public void setNacionalidad(String nacionalidad) {
-        this.nacionalidad = nacionalidad;
     }
 
     public void setCalle(String calle) {
@@ -104,15 +77,6 @@ public class Usuario {
 
     public String getNumDomicilio() {
         return numDomicilio;
-    }
-
-    /**
-     * Obtiene el identificador del usuario.
-     *
-     * @return Identificador del usuario.
-     */
-    public int getIdUsuario() {
-        return idUsuario;
     }
 
     /**
@@ -188,30 +152,12 @@ public class Usuario {
     }
 
     /**
-     * Establece el rol del usuario.
-     *
-     * @param rol Nuevo rol asignado al usuario.
-     */
-    public void setRol(String rol) {
-        this.rol = rol;
-    }
-
-    /**
      * Obtiene el estado actual del usuario.
      *
      * @return Estado del usuario.
      */
     public String getEstado() {
         return estado;
-    }
-
-    /**
-     * Establece el estado del usuario.
-     *
-     * @param estado Nuevo estado del usuario.
-     */
-    public void setEstado(String estado) {
-        this.estado = estado;
     }
 
     /**

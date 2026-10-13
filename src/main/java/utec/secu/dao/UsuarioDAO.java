@@ -31,7 +31,7 @@ public class UsuarioDAO {
     private static final String CARACTERES_CLAVE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom AZAR = new SecureRandom();
     private static final String SELECT_USUARIO =
-            "SELECT u.id_usuario, u.ci, u.correo, u.nombre, u.apellido, u.rol, u.estado, u.req_cam_clave, "
+            "SELECT u.ci, u.correo, u.nombre, u.apellido, u.rol, u.estado, u.req_cam_clave, "
             + "u.nacionalidad, u.calle, u.num_domicilio, "
             + "(SELECT t.num_telefono FROM tele_usuarios t WHERE t.id_usuario = u.id_usuario "
             + " ORDER BY t.id_tele_usuario LIMIT 1) AS telefono "
@@ -320,7 +320,7 @@ public class UsuarioDAO {
     }
 
     private Usuario mapear(ResultSet rs) throws SQLException {
-        return new Usuario((int) rs.getLong("id_usuario"), rs.getString("ci"), rs.getString("correo"),
+        return new Usuario(rs.getString("ci"), rs.getString("correo"),
                 rs.getString("nombre"), rs.getString("apellido"), rs.getString("rol"), rs.getString("estado"),
                 rs.getBoolean("req_cam_clave"), rs.getString("nacionalidad"), rs.getString("calle"),
                 rs.getString("num_domicilio"), rs.getString("telefono"));

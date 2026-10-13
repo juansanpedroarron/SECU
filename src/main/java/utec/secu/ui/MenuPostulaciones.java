@@ -226,17 +226,12 @@ public class MenuPostulaciones extends MenuBase {
         p.setIdDeptAcademico(elegirDeCatalogo("Departamento académico", departamentos, p.getIdDeptAcademico()));
         Map<Integer, String> sedes = servicio.listarSedes(sesion);
         p.setIdSede(elegirDeCatalogo("Sede", sedes, p.getIdSede()));
-        p.setNomProyecto(pedirTexto("Nombre del proyecto", p.getNomProyecto(), 150));
-        p.setLinInvestigacion(pedirTexto("Línea de investigación", p.getLinInvestigacion(), 100));
-        p.setGruInvestigacion(pedirTexto("Grupo de investigación", p.getGruInvestigacion(), 100));
-        p.setCanMeses(pedirMeses(p.getCanMeses()));
-        Long idTutorNuevo = pedirTutorPrincipal(p);
 
         if (!confirmar("¿Confirmás los cambios? (s/n): ")) {
             System.out.println("Cambios descartados.");
             return;
         }
-        servicio.guardarCambios(sesion, p, idTutorNuevo);
+        servicio.guardarCambios(sesion, p);
         System.out.println("Postulación modificada correctamente.");
     }
 
@@ -256,52 +251,6 @@ public class MenuPostulaciones extends MenuBase {
                 return ids.get(opcion - 1);
             }
             System.out.println("Opción inválida.");
-        }
-    }
-
-    private String pedirTexto(String campo, String actual, int maximo) {
-        while (true) {
-            System.out.print(campo + " [" + actual + "]: ");
-            String entrada = sc.nextLine();
-            if (entrada.trim().isEmpty()) {
-                return actual;
-            }
-            try {
-                return PostulacionService.validarTexto(campo, entrada, maximo);
-            } catch (DatoInvalidoException ex) {
-                System.out.println(ex.getMessage());
-            }
-        }
-    }
-
-    private int pedirMeses(int actual) {
-        while (true) {
-            System.out.print("Cantidad de meses [" + actual + "]: ");
-            String entrada = sc.nextLine();
-            if (entrada.trim().isEmpty()) {
-                return actual;
-            }
-            try {
-                return PostulacionService.validarMeses(entrada);
-            } catch (DatoInvalidoException ex) {
-                System.out.println(ex.getMessage());
-            }
-        }
-    }
-
-    private Long pedirTutorPrincipal(Postulacion p) throws SQLException {
-        String actual = p.getCorreoTutorPrincipal() == null ? "sin asignar" : p.getCorreoTutorPrincipal();
-        while (true) {
-            System.out.print("Correo del tutor principal [" + actual + "]: ");
-            String entrada = sc.nextLine().trim();
-            if (entrada.isEmpty() || entrada.equalsIgnoreCase(p.getCorreoTutorPrincipal())) {
-                return null;
-            }
-            try {
-                return servicio.resolverTutorPrincipal(sesion, p, entrada);
-            } catch (DatoInvalidoException ex) {
-                System.out.println(ex.getMessage());
-            }
         }
     }
 

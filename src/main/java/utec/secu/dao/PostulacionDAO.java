@@ -19,7 +19,7 @@ import java.util.Map;
  * Patrón DAO: acceso a datos de las postulaciones (CU07).
  * <p>
  * Lee de {@code postulaciones} y de sus tablas relacionadas, y solo escribe en
- * {@code postulaciones} y {@code tuto_utec_postulacion}. Usa la conexión compartida
+ * {@code postulaciones}. Usa la conexión compartida
  * de {@link ConexionBD}: cierra sentencias y resultados, nunca la conexión.
  * </p>
  *
@@ -155,66 +155,23 @@ public class PostulacionDAO {
     }
 
     /**
-     * Busca un tutor UTEC por su correo.
+     * Guarda el departamento y la sede, solo si la postulación sigue Registrada o En revisión.
      *
-     * @param correo Correo UTEC del tutor.
-     * @return Identificador del tutor, o {@code null} si no existe.
-     */
-    public Long buscarTutorPorCorreo(String correo) throws SQLException {
-        Connection con = ConexionBD.getInstancia().getConnection();
-        try (PreparedStatement ps = con.prepareStatement(
-                "SELECT id_tuto_utec FROM tuto_utec WHERE lower(cor_utec) = lower(?)")) {
-            ps.setString(1, correo);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getLong("id_tuto_utec") : null;
-            }
-        }
-    }
-
-    /**
-     * Guarda los datos editables de una postulación y, si cambia, su tutor principal.
-     * Las dos escrituras van en una sola transacción: si una falla, no se guarda ninguna.
-     *
-     * @param p                 Postulación con los datos nuevos.
-     * @param idTutorPrincipal  Tutor principal nuevo, o {@code null} si no cambia.
+     * @param p Postulación con el departamento y la sede nuevos.
      * @return {@code true} si se guardó; {@code false} si la postulación ya no admite cambios.
-     * @throws SQLException Si ocurre un error; en ese caso se deshacen los cambios.
+     * @throws SQLException Si ocurre un error en la actualización.
      */
-    public boolean actualizarDatos(Postulacion p, Long idTutorPrincipal) throws SQLException {
+    public boolean actualizarDatos(Postulacion p) throws SQLException {
         Connection con = ConexionBD.getInstancia().getConnection();
-        boolean autoCommitPrevio = con.getAutoCommit();
-        con.setAutoCommit(false);
-        try {
-            String sql = "UPDATE postulaciones SET id_dept_academico = ?, id_sede = ?, nom_proyecto = ?, "
-                    + "lin_investigacion = ?, can_meses = ?, gru_investigacion = ? "
-                    + "WHERE id_postulacion = ? AND estado IN (?, ?)";
-            int filas;
-            try (PreparedStatement ps = con.prepareStatement(sql)) {
-                ps.setInt(1, p.getIdDeptAcademico());
-                ps.setInt(2, p.getIdSede());
-                ps.setString(3, p.getNomProyecto());
-                ps.setString(4, p.getLinInvestigacion());
-                ps.setInt(5, p.getCanMeses());
-                ps.setString(6, p.getGruInvestigacion());
-                ps.setLong(7, p.getIdPostulacion());
-                ps.setString(8, EstadoPostulacion.REGISTRADA.getValorBD());
-                ps.setString(9, EstadoPostulacion.EN_REVISION.getValorBD());
-                filas = ps.executeUpdate();
-            }
-            if (filas == 0) {
-                con.rollback();
-                return false;
-            }
-            if (idTutorPrincipal != null) {
-                guardarTutorPrincipal(con, p.getIdPostulacion(), idTutorPrincipal);
-            }
-            con.commit();
-            return true;
-        } catch (SQLException ex) {
-            con.rollback();
-            throw ex;
-        } finally {
-            con.setAutoCommit(autoCommitPrevio);
+        String sql = "UPDATE postulaciones SET id_dept_academico = ?, id_sede = ? "
+                + "WHERE id_postulacion = ? AND estado IN (?, ?)";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, p.getIdDeptAcademico());
+            ps.setInt(2, p.getIdSede());
+            ps.setLong(3, p.getIdPostulacion());
+            ps.setString(4, EstadoPostulacion.REGISTRADA.getValorBD());
+            ps.setString(5, EstadoPostulacion.EN_REVISION.getValorBD());
+            return ps.executeUpdate() > 0;
         }
     }
 
@@ -261,7 +218,7 @@ public class PostulacionDAO {
     }
 
     private void cargarTutores(Connection con, Postulacion p) throws SQLException {
-        String sql = "SELECT t.id_tuto_utec, t.nombre, t.apellido, t.cor_utec, tp.rol_tutor "
+        String sql = "SELECT t.nombre, t.apellido, t.cor_utec, tp.rol_tutor "
                 + "FROM tuto_utec_postulacion tp JOIN tuto_utec t ON t.id_tuto_utec = tp.id_tuto_utec "
                 + "WHERE tp.id_postulacion = ?";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -270,11 +227,9 @@ public class PostulacionDAO {
                 while (rs.next()) {
                     String nombre = rs.getString("nombre") + " " + rs.getString("apellido");
                     if ("Tutor principal".equals(rs.getString("rol_tutor"))) {
-                        p.setIdTutorPrincipal(rs.getLong("id_tuto_utec"));
                         p.setTutorPrincipal(nombre);
                         p.setCorreoTutorPrincipal(rs.getString("cor_utec"));
                     } else {
-                        p.setIdCoTutor(rs.getLong("id_tuto_utec"));
                         p.setCoTutor(nombre + " (" + rs.getString("cor_utec") + ")");
                     }
                 }
@@ -312,25 +267,6 @@ public class PostulacionDAO {
                             + (estado == null ? "Pendiente" : estado));
                 }
             }
-        }
-    }
-
-    private void guardarTutorPrincipal(Connection con, long idPostulacion, long idTutor) throws SQLException {
-        String update = "UPDATE tuto_utec_postulacion SET id_tuto_utec = ? "
-                + "WHERE id_postulacion = ? AND rol_tutor = 'Tutor principal'";
-        try (PreparedStatement ps = con.prepareStatement(update)) {
-            ps.setLong(1, idTutor);
-            ps.setLong(2, idPostulacion);
-            if (ps.executeUpdate() > 0) {
-                return;
-            }
-        }
-        String insert = "INSERT INTO tuto_utec_postulacion (id_tuto_utec, id_postulacion, rol_tutor) "
-                + "VALUES (?, ?, 'Tutor principal')";
-        try (PreparedStatement ps = con.prepareStatement(insert)) {
-            ps.setLong(1, idTutor);
-            ps.setLong(2, idPostulacion);
-            ps.executeUpdate();
         }
     }
 

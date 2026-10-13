@@ -56,14 +56,9 @@ public class PostulacionProxy extends ProxyBase {
         return postulacionDAO.listarSedes();
     }
 
-    public Long buscarTutorPorCorreo(Usuario sesion, String correo) throws SQLException {
+    public boolean actualizarDatos(Usuario sesion, Postulacion p) throws SQLException {
         validarPermisoAdmin(sesion, "modificar postulaciones");
-        return postulacionDAO.buscarTutorPorCorreo(correo);
-    }
-
-    public boolean actualizarDatos(Usuario sesion, Postulacion p, Long idTutorPrincipal) throws SQLException {
-        validarPermisoAdmin(sesion, "modificar postulaciones");
-        return postulacionDAO.actualizarDatos(p, idTutorPrincipal);
+        return postulacionDAO.actualizarDatos(p);
     }
 
     public boolean cambiarEstado(Usuario sesion, long id, EstadoPostulacion actual, EstadoPostulacion nuevo)

@@ -1,7 +1,6 @@
 package utec.secu.seguridad;
 
 import utec.secu.dao.UsuarioDAO;
-import utec.secu.excepciones.AccesoDenegadoException;
 import utec.secu.modelo.Usuario;
 
 import java.sql.SQLException;
@@ -42,12 +41,10 @@ public class SeguridadProxy extends ProxyBase {
     // 2. CAMBIO DE CONTRASEÑA (con sesión)
     // =========================================================================
 
-    public boolean cambiarContrasenia(Usuario usuarioSesion, String ciTarget, String nuevaContrasenia) throws SQLException {
+    /** Cambia la contraseña del propio usuario en sesión (CU01). Nadie puede cambiar una contraseña ajena. */
+    public boolean cambiarContrasenia(Usuario usuarioSesion, String nuevaContrasenia) throws SQLException {
         validarSesionActiva(usuarioSesion);
-        if (!usuarioSesion.getCi().equals(ciTarget) && !esAdmin(usuarioSesion)) {
-            throw new AccesoDenegadoException("Acceso denegado: No tiene permisos para modificar credenciales ajenas.");
-        }
-        return usuarioDAO.cambiarContrasenia(ciTarget, nuevaContrasenia);
+        return usuarioDAO.cambiarContrasenia(usuarioSesion.getCi(), nuevaContrasenia);
     }
 
     // =========================================================================

@@ -1,7 +1,5 @@
 package utec.secu.seguridad;
 
-import java.security.NoSuchAlgorithmException;
-
 /**
  * Clase de servicio responsable del cifrado y descifrado artesanal
  * utilizando funciones dinámicas basadas en la posición para evitar

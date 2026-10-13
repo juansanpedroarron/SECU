@@ -88,7 +88,7 @@ public class UsuarioService {
     /** Cambia la contraseña del usuario en sesión, aplicando la política de contraseñas. */
     public void cambiarContrasenia(Usuario sesion, String nueva) throws SQLException {
         validarNuevaContrasenia(nueva);
-        seguridadProxy.cambiarContrasenia(sesion, sesion.getCi(), nueva);
+        seguridadProxy.cambiarContrasenia(sesion, nueva);
     }
 
     /**

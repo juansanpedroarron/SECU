@@ -17,7 +17,7 @@ public class Postulacion {
     private EstadoPostulacion estado;   // lo cambian las transiciones de CU07 y CU09
     private final LocalDateTime fecSolicitud;
 
-    // Datos del proyecto (editables mientras la postulación está Registrada o En revisión)
+    // Datos del proyecto (departamento y sede se pueden modificar mientras está Registrada o En revisión)
     private int idDeptAcademico;
     private String deptAcademico;
     private int idSede;
@@ -37,10 +37,8 @@ public class Postulacion {
     private final String convocatoria;
 
     // Tutores
-    private Long idTutorPrincipal;
     private String tutorPrincipal;
     private String correoTutorPrincipal;
-    private Long idCoTutor;
     private String coTutor;
 
     // Listas que se muestran en el detalle, ya formateadas
@@ -98,10 +96,6 @@ public class Postulacion {
     public String getOtrGruInvestigacion() { return otrGruInvestigacion; }
     public void setOtrGruInvestigacion(String otrGruInvestigacion) { this.otrGruInvestigacion = otrGruInvestigacion; }
 
-    public String getNombrePostulante() { return nombrePostulante; }
-
-    public String getApellidoPostulante() { return apellidoPostulante; }
-
     public String getCorreoPostulante() { return correoPostulante; }
 
     public String getDocumentoPostulante() { return documentoPostulante; }
@@ -110,17 +104,11 @@ public class Postulacion {
 
     public String getConvocatoria() { return convocatoria; }
 
-    public Long getIdTutorPrincipal() { return idTutorPrincipal; }
-    public void setIdTutorPrincipal(Long idTutorPrincipal) { this.idTutorPrincipal = idTutorPrincipal; }
-
     public String getTutorPrincipal() { return tutorPrincipal; }
     public void setTutorPrincipal(String tutorPrincipal) { this.tutorPrincipal = tutorPrincipal; }
 
     public String getCorreoTutorPrincipal() { return correoTutorPrincipal; }
     public void setCorreoTutorPrincipal(String correoTutorPrincipal) { this.correoTutorPrincipal = correoTutorPrincipal; }
-
-    public Long getIdCoTutor() { return idCoTutor; }
-    public void setIdCoTutor(Long idCoTutor) { this.idCoTutor = idCoTutor; }
 
     public String getCoTutor() { return coTutor; }
     public void setCoTutor(String coTutor) { this.coTutor = coTutor; }
