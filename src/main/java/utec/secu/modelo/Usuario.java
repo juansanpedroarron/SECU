@@ -6,8 +6,8 @@ package utec.secu.modelo;
  * capas de la aplicación.
  */
 public class Usuario {
-    private int idUsuario;
-    private String ci;
+    /** Cédula de identidad: identifica al usuario y no cambia nunca, por eso es final y no tiene setter. */
+    private final String ci;
     private String correo;
     private String nombre;
     private String apellido;
@@ -20,55 +20,20 @@ public class Usuario {
     private String telefono;
 
     /**
-     * Crea un usuario con todos sus datos, incluyendo su identificador.
+     * Crea un usuario con todos sus datos. Lo usan {@code UsuarioDAO}, al leer un usuario
+     * de la base, y {@code MenuUsuarios}, para el alta y la modificación.
      *
-     * @param idUsuario            Identificador del usuario en la base de datos.
-     * @param ci                   Cédula de identidad del usuario.
-     * @param correo               Correo electrónico del usuario.
-     * @param nombre               Nombre del usuario.
-     * @param apellido             Apellido del usuario.
-     * @param rol                  Rol asignado al usuario.
-     * @param estado               Estado actual del usuario.
-     * @param requiereCambioClave  Indica si el usuario debe cambiar su contraseña.
-     */
-    public Usuario(int idUsuario, String ci, String correo, String nombre, String apellido,
-                   String rol, String estado, boolean requiereCambioClave) {
-        this.idUsuario = idUsuario;
-        this.ci = ci;
-        this.correo = correo;
-        this.nombre = nombre;
-        this.apellido = apellido;
-        this.rol = rol;
-        this.estado = estado;
-        this.requiereCambioClave = requiereCambioClave;
-    }
-
-    /**
-     * Crea un usuario sin identificador.
-     * Se utiliza cuando el usuario todavía no ha sido registrado en la base de datos.
-     *
-     * @param ci                   Cédula de identidad del usuario.
-     * @param correo               Correo electrónico del usuario.
-     * @param nombre               Nombre del usuario.
-     * @param apellido             Apellido del usuario.
-     * @param rol                  Rol asignado al usuario.
-     * @param estado               Estado actual del usuario.
-     * @param requiereCambioClave  Indica si el usuario debe cambiar su contraseña.
-     */
-    public Usuario(String ci, String correo, String nombre, String apellido,
-                   String rol, String estado, boolean requiereCambioClave) {
-        this.ci = ci;
-        this.correo = correo;
-        this.nombre = nombre;
-        this.apellido = apellido;
-        this.rol = rol;
-        this.estado = estado;
-        this.requiereCambioClave = requiereCambioClave;
-    }
-
-    /**
-     * Crea un usuario con sus datos de contacto, para usarlo en la pantalla
-     * de modificar (donde hace falta mostrar/editar nacionalidad, calle y número).
+     * @param ci                  Cédula de identidad; no cambia nunca.
+     * @param correo              Correo electrónico.
+     * @param nombre              Nombre.
+     * @param apellido            Apellido.
+     * @param rol                 Rol asignado.
+     * @param estado              Estado actual (Activo o Inactivo).
+     * @param requiereCambioClave Indica si debe cambiar su contraseña al ingresar.
+     * @param nacionalidad        Nacionalidad.
+     * @param calle               Calle del domicilio (opcional).
+     * @param numDomicilio        Número de puerta (opcional).
+     * @param telefono            Teléfono (opcional).
      */
     public Usuario(String ci, String correo, String nombre, String apellido,
                    String rol, String estado, boolean requiereCambioClave,
@@ -90,6 +55,18 @@ public class Usuario {
         return telefono;
     }
 
+    public void setTelefono(String telefono) {
+        this.telefono = telefono;
+    }
+
+    public void setCalle(String calle) {
+        this.calle = calle;
+    }
+
+    public void setNumDomicilio(String numDomicilio) {
+        this.numDomicilio = numDomicilio;
+    }
+
     public String getNacionalidad() {
         return nacionalidad;
     }
@@ -103,39 +80,12 @@ public class Usuario {
     }
 
     /**
-     * Obtiene el identificador del usuario.
-     *
-     * @return Identificador del usuario.
-     */
-    public int getIdUsuario() {
-        return idUsuario;
-    }
-
-    /**
-     * Establece el identificador del usuario.
-     *
-     * @param idUsuario Nuevo identificador del usuario.
-     */
-    public void setIdUsuario(int idUsuario) {
-        this.idUsuario = idUsuario;
-    }
-
-    /**
      * Obtiene la cédula de identidad del usuario.
      *
      * @return Cédula de identidad del usuario.
      */
     public String getCi() {
         return ci;
-    }
-
-    /**
-     * Establece la cédula de identidad del usuario.
-     *
-     * @param ci Registra la cédula de identidad del usuario.
-     */
-    public void setCi(String ci) {
-        this.ci = ci;
     }
 
     /**
@@ -202,30 +152,12 @@ public class Usuario {
     }
 
     /**
-     * Establece el rol del usuario.
-     *
-     * @param rol Nuevo rol asignado al usuario.
-     */
-    public void setRol(String rol) {
-        this.rol = rol;
-    }
-
-    /**
      * Obtiene el estado actual del usuario.
      *
      * @return Estado del usuario.
      */
     public String getEstado() {
         return estado;
-    }
-
-    /**
-     * Establece el estado del usuario.
-     *
-     * @param estado Nuevo estado del usuario.
-     */
-    public void setEstado(String estado) {
-        this.estado = estado;
     }
 
     /**

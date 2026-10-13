@@ -1,7 +1,5 @@
 package utec.secu.seguridad;
 
-import java.security.NoSuchAlgorithmException;
-
 /**
  * Clase de servicio responsable del cifrado y descifrado artesanal
  * utilizando funciones dinámicas basadas en la posición para evitar
@@ -10,7 +8,7 @@ import java.security.NoSuchAlgorithmException;
  * @author Grupo 10 - ANGLO Deploy
  * @version 2.0
  */
-public class ServicioCifrado {
+public final class ServicioCifrado {
 
     private ServicioCifrado() {
         throw new UnsupportedOperationException("Clase de utilidades; no instanciable.");

@@ -1,0 +1,3358 @@
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: ConexionBD.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\conexion\ConexionBD.java" ) 
+ 
+// --- Archivo: ConexionBD.java --- 
+ 
+package utec.secu.conexion;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+// Patrón SINGLETON: existe una sola instancia de esta clase en todo el programa.
+//"ConexionBD es Singleton porque garantiza una única instancia y una única conexión compartida a PostgreSQL,
+// en vez de abrir una conexión por cada consulta."
+public class ConexionBD {
+
+    private static final String HOST = "localhost";
+    private static final String PUERTO = "5432";
+    private static final String BASE_DE_DATOS = "secu_db";
+    private static final String ESQUEMA = "PROYECTO";
+    private static final String USUARIO = "PROYECTO";
+    private static final String CONTRASENA = "Proyecto2026!";
+
+    // %22 = comillas dobles, necesarias porque el esquema está en mayúsculas
+    private static final String URL = "jdbc:postgresql://" + HOST + ":" + PUERTO + "/"
+            + BASE_DE_DATOS + "?currentSchema=%22" + ESQUEMA + "%22";
+
+    // La única instancia de la clase (empieza vacía)
+    private static ConexionBD instancia;
+
+    // La conexión a la base de datos que se comparte en todo el programa
+    private Connection conexion;
+
+    /**
+     * Constructor privado que impide crear instancias directamente desde otras clases.
+     */
+    private ConexionBD() {
+    }
+
+    /**
+     * Obtiene la única instancia de {@code ConexionBD}.
+     *
+     * @return Instancia única de {@code ConexionBD}.
+     */
+    public static ConexionBD getInstancia() {
+        if (instancia == null) {
+            instancia = new ConexionBD();
+        }
+        return instancia;
+    }
+
+    /**
+     * Obtiene la conexión activa con la base de datos.
+     * Si no existe una conexión o la conexión actual está cerrada, establece una nueva.
+     *
+     * @return Conexión activa con la base de datos PostgreSQL.
+     * @throws SQLException Si ocurre un error al establecer o verificar la conexión.
+     */
+    public Connection getConnection() throws SQLException {
+        if (conexion == null || conexion.isClosed()) {
+            conexion = DriverManager.getConnection(URL, USUARIO, CONTRASENA);
+        }
+        return conexion;
+    }
+}
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: AdministradorDAO.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\dao\AdministradorDAO.java" ) 
+ 
+// --- Archivo: AdministradorDAO.java --- 
+ 
+package utec.secu.dao;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+
+/**
+ * Clase de acceso a datos (DAO) para el perfil de Administrador.
+ * Centraliza la creación del perfil de administrador asociado a un usuario existente.
+ */
+public class AdministradorDAO implements PerfilUsuarioDAO {
+
+    /**
+     * Crea el perfil de administrador para un usuario previamente registrado.
+     *
+     * @param con → Conexión activa con la base de datos.
+     * @param idUsuario → Identificador del usuario al que se asociará el perfil de administrador.
+     * @throws SQLException → Si ocurre un error durante la preparación o ejecución de la consulta SQL.
+     */
+    public void crearPerfil(Connection con, long idUsuario) throws SQLException {
+        String sql = "INSERT INTO administradores (id_usuario) VALUES (?)";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, idUsuario);
+            ps.executeUpdate();
+        }
+    }
+}
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: EvaluadorExternoDAO.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\dao\EvaluadorExternoDAO.java" ) 
+ 
+// --- Archivo: EvaluadorExternoDAO.java --- 
+ 
+package utec.secu.dao;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+
+/**
+ * Clase de acceso a datos (DAO) para el perfil de usuario Evaluador Externo.
+ * Gestiona la creación del perfil asociado a un usuario existente.
+ */
+public class EvaluadorExternoDAO implements PerfilUsuarioDAO {
+
+    /**
+     * Crea el perfil de Evaluador Externo para un usuario existente.
+     *
+     * @param con Conexión activa con la base de datos.
+     * @param idUsuario Identificador del usuario al que se asociará el perfil.
+     * @throws SQLException Si ocurre un error al preparar o ejecutar la consulta SQL.
+     */
+    public void crearPerfil(Connection con, long idUsuario) throws SQLException {
+        String sql = "INSERT INTO eval_externos (id_usuario) VALUES (?)";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, idUsuario);
+            ps.executeUpdate();
+        }
+    }
+}
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: PerfilUsuarioDAO.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\dao\PerfilUsuarioDAO.java" ) 
+ 
+// --- Archivo: PerfilUsuarioDAO.java --- 
+ 
+package utec.secu.dao;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+
+/**
+ * Define las operaciones de acceso a datos comunes para los perfiles de usuario.
+ * Cada implementación se encarga de crear la fila correspondiente al perfil
+ * utilizando el identificador del usuario previamente registrado.
+ */
+public interface PerfilUsuarioDAO {
+
+    /**
+     * Crea el registro correspondiente al perfil de un usuario existente.
+     *
+     * @param con Conexión activa con la base de datos.
+     * @param idUsuario Identificador del usuario al que pertenece el perfil.
+     * @throws SQLException Si ocurre un error al crear el registro en la base de datos.
+     */
+    void crearPerfil(Connection con, long idUsuario) throws SQLException;
+}
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: PostulacionDAO.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\dao\PostulacionDAO.java" ) 
+ 
+// --- Archivo: PostulacionDAO.java --- 
+ 
+package utec.secu.dao;
+
+import utec.secu.conexion.ConexionBD;
+import utec.secu.modelo.EstadoPostulacion;
+import utec.secu.modelo.Postulacion;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Patrón DAO: acceso a datos de las postulaciones (CU07).
+ * <p>
+ * Lee de {@code postulaciones} y de sus tablas relacionadas, y solo escribe en
+ * {@code postulaciones} y {@code tuto_utec_postulacion}. Usa la conexión compartida
+ * de {@link ConexionBD}: cierra sentencias y resultados, nunca la conexión.
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class PostulacionDAO {
+
+    /**
+     * Filtros de búsqueda del submenú "Buscar postulaciones".
+     * Cada uno es una condición fija con un único parámetro; el valor que escribe el
+     * usuario va siempre como parámetro, nunca concatenado en el SQL.
+     */
+    public enum Filtro {
+        CONVOCATORIA("c.nom_convocatoria ILIKE ?", true),
+        POSTULANTE("(pt.nombre || ' ' || pt.apellido) ILIKE ?", true),
+        CORREO("pt.correo ILIKE ?", true),
+        DOCUMENTO("pt.documento = ?", false),
+        TUTOR("EXISTS (SELECT 1 FROM tuto_utec_postulacion tp "
+                + "JOIN tuto_utec t ON t.id_tuto_utec = tp.id_tuto_utec "
+                + "WHERE tp.id_postulacion = p.id_postulacion "
+                + "AND (t.nombre || ' ' || t.apellido) ILIKE ?)", true),
+        GRUPO("p.gru_investigacion ILIKE ?", true),
+        ESTADO("p.estado = ?", false);
+
+        private final String condicion;
+        private final boolean parcial;
+
+        Filtro(String condicion, boolean parcial) {
+            this.condicion = condicion;
+            this.parcial = parcial;
+        }
+    }
+
+    private static final String SELECT_LISTADO =
+            "SELECT p.id_postulacion, p.nom_proyecto, p.estado, p.fec_solicitud, "
+            + "pt.nombre, pt.apellido, pt.correo, pt.documento, pt.tip_documento, c.nom_convocatoria "
+            + "FROM postulaciones p "
+            + "JOIN postulantes pt ON pt.id_postulante = p.id_postulante "
+            + "JOIN convocatorias c ON c.id_convocatoria = p.id_convocatoria ";
+
+    private static final String ORDEN_LISTADO = " ORDER BY p.fec_solicitud, p.id_postulacion";
+
+    /**
+     * Busca postulaciones por uno de los filtros de texto o por estado.
+     *
+     * @param filtro Filtro a aplicar.
+     * @param valor  Valor buscado; para {@link Filtro#ESTADO}, el valor de la base.
+     * @return Postulaciones que cumplen el filtro, por fecha de solicitud.
+     * @throws SQLException Si ocurre un error en la consulta.
+     */
+    public List<Postulacion> buscar(Filtro filtro, String valor) throws SQLException {
+        String sql = SELECT_LISTADO + "WHERE " + filtro.condicion + ORDEN_LISTADO;
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, filtro.parcial ? "%" + valor + "%" : valor);
+            return leerListado(ps);
+        }
+    }
+
+    /**
+     * Busca postulaciones por fecha de solicitud, con ambos extremos incluidos.
+     * Como {@code fec_solicitud} es TIMESTAMP, el fin se compara con el día siguiente
+     * a las 00:00 para incluir el día completo.
+     */
+    public List<Postulacion> buscarPorRango(LocalDate inicio, LocalDate fin) throws SQLException {
+        String sql = SELECT_LISTADO + "WHERE p.fec_solicitud >= ? AND p.fec_solicitud < ?" + ORDEN_LISTADO;
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setTimestamp(1, Timestamp.valueOf(inicio.atStartOfDay()));
+            ps.setTimestamp(2, Timestamp.valueOf(fin.plusDays(1).atStartOfDay()));
+            return leerListado(ps);
+        }
+    }
+
+    /** @return Todas las postulaciones, por fecha de solicitud. */
+    public List<Postulacion> listarTodas() throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(SELECT_LISTADO + ORDEN_LISTADO.trim())) {
+            return leerListado(ps);
+        }
+    }
+
+    /**
+     * Obtiene una postulación con todos los datos de su detalle.
+     *
+     * @param id Identificador de la postulación.
+     * @return La postulación, o {@code null} si no existe.
+     * @throws SQLException Si ocurre un error en alguna de las consultas.
+     */
+    public Postulacion buscarPorId(long id) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = "SELECT p.*, pt.nombre, pt.apellido, pt.correo, pt.documento, pt.tip_documento, "
+                + "c.nom_convocatoria, d.nom_departamento, s.nom_sede "
+                + "FROM postulaciones p "
+                + "JOIN postulantes pt ON pt.id_postulante = p.id_postulante "
+                + "JOIN convocatorias c ON c.id_convocatoria = p.id_convocatoria "
+                + "JOIN dept_academicos d ON d.id_dept_academico = p.id_dept_academico "
+                + "JOIN sedes s ON s.id_sede = p.id_sede "
+                + "WHERE p.id_postulacion = ?";
+        Postulacion p;
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                p = mapearBasico(rs);
+                p.setIdDeptAcademico(rs.getInt("id_dept_academico"));
+                p.setDeptAcademico(rs.getString("nom_departamento"));
+                p.setIdSede(rs.getInt("id_sede"));
+                p.setSede(rs.getString("nom_sede"));
+                p.setLinInvestigacion(rs.getString("lin_investigacion"));
+                p.setCanMeses(rs.getInt("can_meses"));
+                p.setGruInvestigacion(rs.getString("gru_investigacion"));
+                p.setOtrGruInvestigacion(rs.getString("otr_gru_investigacion"));
+            }
+        }
+        cargarTutores(con, p);
+        cargarDocumentos(con, p);
+        cargarEvaluadores(con, p);
+        return p;
+    }
+
+    /** @return Departamentos académicos (id y nombre), por nombre. */
+    public Map<Integer, String> listarDepartamentos() throws SQLException {
+        return listarCatalogo("SELECT id_dept_academico, nom_departamento FROM dept_academicos ORDER BY nom_departamento");
+    }
+
+    /** @return Sedes (id y nombre), por nombre. */
+    public Map<Integer, String> listarSedes() throws SQLException {
+        return listarCatalogo("SELECT id_sede, nom_sede FROM sedes ORDER BY nom_sede");
+    }
+
+    /**
+     * Busca un tutor UTEC por su correo.
+     *
+     * @param correo Correo UTEC del tutor.
+     * @return Identificador del tutor, o {@code null} si no existe.
+     */
+    public Long buscarTutorPorCorreo(String correo) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(
+                "SELECT id_tuto_utec FROM tuto_utec WHERE lower(cor_utec) = lower(?)")) {
+            ps.setString(1, correo);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong("id_tuto_utec") : null;
+            }
+        }
+    }
+
+    /**
+     * Guarda los datos editables de una postulación y, si cambia, su tutor principal.
+     * Las dos escrituras van en una sola transacción: si una falla, no se guarda ninguna.
+     *
+     * @param p                 Postulación con los datos nuevos.
+     * @param idTutorPrincipal  Tutor principal nuevo, o {@code null} si no cambia.
+     * @return {@code true} si se guardó; {@code false} si la postulación ya no admite cambios.
+     * @throws SQLException Si ocurre un error; en ese caso se deshacen los cambios.
+     */
+    public boolean actualizarDatos(Postulacion p, Long idTutorPrincipal) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        boolean autoCommitPrevio = con.getAutoCommit();
+        con.setAutoCommit(false);
+        try {
+            String sql = "UPDATE postulaciones SET id_dept_academico = ?, id_sede = ?, nom_proyecto = ?, "
+                    + "lin_investigacion = ?, can_meses = ?, gru_investigacion = ? "
+                    + "WHERE id_postulacion = ? AND estado IN (?, ?)";
+            int filas;
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, p.getIdDeptAcademico());
+                ps.setInt(2, p.getIdSede());
+                ps.setString(3, p.getNomProyecto());
+                ps.setString(4, p.getLinInvestigacion());
+                ps.setInt(5, p.getCanMeses());
+                ps.setString(6, p.getGruInvestigacion());
+                ps.setLong(7, p.getIdPostulacion());
+                ps.setString(8, EstadoPostulacion.REGISTRADA.getValorBD());
+                ps.setString(9, EstadoPostulacion.EN_REVISION.getValorBD());
+                filas = ps.executeUpdate();
+            }
+            if (filas == 0) {
+                con.rollback();
+                return false;
+            }
+            if (idTutorPrincipal != null) {
+                guardarTutorPrincipal(con, p.getIdPostulacion(), idTutorPrincipal);
+            }
+            con.commit();
+            return true;
+        } catch (SQLException ex) {
+            con.rollback();
+            throw ex;
+        } finally {
+            con.setAutoCommit(autoCommitPrevio);
+        }
+    }
+
+    /**
+     * Cambia el estado de una postulación solo si sigue en el estado que se leyó,
+     * para no pisar un cambio hecho por otra sesión entre la lectura y la escritura.
+     *
+     * @return {@code true} si se actualizó; {@code false} si el estado había cambiado.
+     */
+    public boolean cambiarEstado(long id, EstadoPostulacion actual, EstadoPostulacion nuevo) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = "UPDATE postulaciones SET estado = ? WHERE id_postulacion = ? AND estado = ?";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, nuevo.getValorBD());
+            ps.setLong(2, id);
+            ps.setString(3, actual.getValorBD());
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    // =========================================================================
+    // AUXILIARES
+    // =========================================================================
+
+    private List<Postulacion> leerListado(PreparedStatement ps) throws SQLException {
+        List<Postulacion> lista = new ArrayList<>();
+        try (ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                lista.add(mapearBasico(rs));
+            }
+        }
+        return lista;
+    }
+
+    private Postulacion mapearBasico(ResultSet rs) throws SQLException {
+        Timestamp fecha = rs.getTimestamp("fec_solicitud");
+        Postulacion p = new Postulacion(rs.getLong("id_postulacion"),
+                fecha == null ? null : fecha.toLocalDateTime(),
+                rs.getString("nombre"), rs.getString("apellido"), rs.getString("correo"),
+                rs.getString("documento"), rs.getString("tip_documento"), rs.getString("nom_convocatoria"));
+        p.setNomProyecto(rs.getString("nom_proyecto"));
+        p.setEstado(EstadoPostulacion.desdeBD(rs.getString("estado")));
+        return p;
+    }
+
+    private void cargarTutores(Connection con, Postulacion p) throws SQLException {
+        String sql = "SELECT t.id_tuto_utec, t.nombre, t.apellido, t.cor_utec, tp.rol_tutor "
+                + "FROM tuto_utec_postulacion tp JOIN tuto_utec t ON t.id_tuto_utec = tp.id_tuto_utec "
+                + "WHERE tp.id_postulacion = ?";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, p.getIdPostulacion());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String nombre = rs.getString("nombre") + " " + rs.getString("apellido");
+                    if ("Tutor principal".equals(rs.getString("rol_tutor"))) {
+                        p.setIdTutorPrincipal(rs.getLong("id_tuto_utec"));
+                        p.setTutorPrincipal(nombre);
+                        p.setCorreoTutorPrincipal(rs.getString("cor_utec"));
+                    } else {
+                        p.setIdCoTutor(rs.getLong("id_tuto_utec"));
+                        p.setCoTutor(nombre + " (" + rs.getString("cor_utec") + ")");
+                    }
+                }
+            }
+        }
+    }
+
+    private void cargarDocumentos(Connection con, Postulacion p) throws SQLException {
+        String sql = "SELECT dt.nom_tip_documento, da.rut_archivo "
+                + "FROM docu_adjuntos da JOIN docu_tipos dt ON dt.id_docu_tipo = da.id_docu_tipo "
+                + "WHERE da.id_postulacion = ? ORDER BY dt.id_docu_tipo, da.id_docu_adjunto";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, p.getIdPostulacion());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    p.getDocumentos().add(rs.getString("nom_tip_documento") + ": " + rs.getString("rut_archivo"));
+                }
+            }
+        }
+    }
+
+    private void cargarEvaluadores(Connection con, Postulacion p) throws SQLException {
+        String sql = "SELECT u.nombre, u.apellido, u.correo, ev.estado "
+                + "FROM eval_exte_postulaciones e "
+                + "JOIN usuarios u ON u.id_usuario = e.id_usuario "
+                + "LEFT JOIN evaluaciones ev ON ev.id_eval_exte_postulacion = e.id_eval_exte_postulacion "
+                + "WHERE e.id_postulacion = ? ORDER BY e.id_eval_exte_postulacion";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setLong(1, p.getIdPostulacion());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String estado = rs.getString("estado");
+                    p.getEvaluadores().add(rs.getString("nombre") + " " + rs.getString("apellido")
+                            + " (" + rs.getString("correo") + "): evaluación "
+                            + (estado == null ? "Pendiente" : estado));
+                }
+            }
+        }
+    }
+
+    private void guardarTutorPrincipal(Connection con, long idPostulacion, long idTutor) throws SQLException {
+        String update = "UPDATE tuto_utec_postulacion SET id_tuto_utec = ? "
+                + "WHERE id_postulacion = ? AND rol_tutor = 'Tutor principal'";
+        try (PreparedStatement ps = con.prepareStatement(update)) {
+            ps.setLong(1, idTutor);
+            ps.setLong(2, idPostulacion);
+            if (ps.executeUpdate() > 0) {
+                return;
+            }
+        }
+        String insert = "INSERT INTO tuto_utec_postulacion (id_tuto_utec, id_postulacion, rol_tutor) "
+                + "VALUES (?, ?, 'Tutor principal')";
+        try (PreparedStatement ps = con.prepareStatement(insert)) {
+            ps.setLong(1, idTutor);
+            ps.setLong(2, idPostulacion);
+            ps.executeUpdate();
+        }
+    }
+
+    private Map<Integer, String> listarCatalogo(String sql) throws SQLException {
+        Map<Integer, String> mapa = new LinkedHashMap<>();
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                mapa.put(rs.getInt(1), rs.getString(2));
+            }
+        }
+        return mapa;
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: UsuarioDAO.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\dao\UsuarioDAO.java" ) 
+ 
+// --- Archivo: UsuarioDAO.java --- 
+ 
+package utec.secu.dao;
+
+import utec.secu.conexion.ConexionBD;
+import utec.secu.factory.PerfilUsuarioFactory;
+import utec.secu.modelo.Usuario;
+import utec.secu.seguridad.ServicioCifrado;
+
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Patrón DAO: acceso a datos de los usuarios (CU01 y CU03).
+ * <p>
+ * Trabaja sobre {@code usuarios}, {@code tele_usuarios} y los perfiles
+ * ({@code administradores}, {@code eval_externos}).
+ * Las contraseñas se guardan cifradas con {@link ServicioCifrado}.
+ * Las operaciones que escriben en más de una tabla (crear y modificar) van en una sola
+ * transacción, escrita a mano con setAutoCommit, commit y rollback.
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 3.0
+ */
+public class UsuarioDAO {
+
+    private static final String CARACTERES_CLAVE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom AZAR = new SecureRandom();
+    private static final String SELECT_USUARIO =
+            "SELECT u.id_usuario, u.ci, u.correo, u.nombre, u.apellido, u.rol, u.estado, u.req_cam_clave, "
+            + "u.nacionalidad, u.calle, u.num_domicilio, "
+            + "(SELECT t.num_telefono FROM tele_usuarios t WHERE t.id_usuario = u.id_usuario "
+            + " ORDER BY t.id_tele_usuario LIMIT 1) AS telefono "
+            + "FROM usuarios u ";
+
+    // =========================================================================
+    // 1. AUTENTICACIÓN Y CONTRASEÑAS (CU01)
+    // =========================================================================
+
+    /**
+     * Autentica a un usuario Activo por correo y contraseña.
+     *
+     * @return El usuario autenticado, o {@code null} si las credenciales no coinciden o está Inactivo.
+     */
+    public Usuario autenticar(String correo, String contrasenia) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = SELECT_USUARIO + "WHERE u.correo = ? AND u.contrasenia = ? AND u.estado = 'Activo'";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, correo);
+            ps.setString(2, ServicioCifrado.hashPassword(contrasenia));
+            return leerUno(ps);
+        }
+    }
+
+    /** Guarda una nueva contraseña elegida por el usuario y quita el cambio obligatorio. */
+    public boolean cambiarContrasenia(String ci, String nuevaContrasenia) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = "UPDATE usuarios SET contrasenia = ?, req_cam_clave = FALSE WHERE ci = ?";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, ServicioCifrado.hashPassword(nuevaContrasenia));
+            ps.setString(2, ci);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /**
+     * Genera una contraseña temporal para un usuario Activo y le exige cambiarla al ingresar.
+     *
+     * @return La contraseña temporal en texto plano, para enviarla por correo;
+     *         {@code null} si el usuario no existe o no está Activo.
+     */
+    public String restablecerContrasenia(String ci) throws SQLException {
+        String temporal = generarContraseniaTemporal();
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = "UPDATE usuarios SET contrasenia = ?, req_cam_clave = TRUE WHERE ci = ? AND estado = 'Activo'";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, ServicioCifrado.hashPassword(temporal));
+            ps.setString(2, ci);
+            return ps.executeUpdate() > 0 ? temporal : null;
+        }
+    }
+
+    /**
+     * Recuperación de contraseña (CU01): genera una contraseña temporal y la escribe sobre la
+     * anterior, que deja de funcionar. Al ingresar con ella, el usuario debe definir una nueva,
+     * así que la temporal sirve una sola vez. Solo aplica a usuarios Activos, de cualquier rol.
+     *
+     * @return La contraseña temporal en texto plano, para enviarla por correo;
+     *         {@code null} si no hay un usuario Activo con ese correo.
+     */
+    public String recuperarContrasenia(String correo) throws SQLException {
+        String temporal = generarContraseniaTemporal();
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = "UPDATE usuarios SET contrasenia = ?, req_cam_clave = TRUE "
+                + "WHERE lower(correo) = lower(?) AND estado = 'Activo'";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, ServicioCifrado.hashPassword(temporal));
+            ps.setString(2, correo);
+            return ps.executeUpdate() > 0 ? temporal : null;
+        }
+    }
+
+    // =========================================================================
+    // 2. GESTIÓN DE USUARIOS (CU03)
+    // =========================================================================
+
+    /** @return Todos los usuarios, ordenados por apellido y nombre. */
+    public List<Usuario> listarTodos() throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        List<Usuario> usuarios = new ArrayList<>();
+        try (PreparedStatement ps = con.prepareStatement(SELECT_USUARIO + "ORDER BY u.apellido, u.nombre");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                usuarios.add(mapear(rs));
+            }
+        }
+        return usuarios;
+    }
+
+    /** @return El usuario con esa cédula, con sus datos de contacto, o {@code null} si no existe. */
+    public Usuario buscarPorCi(String ci) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(SELECT_USUARIO + "WHERE u.ci = ?")) {
+            ps.setString(1, ci);
+            return leerUno(ps);
+        }
+    }
+
+    /** @return {@code true} si ya existe un usuario con esa cédula. */
+    public boolean existeCi(String ci) throws SQLException {
+        return existe("SELECT 1 FROM usuarios WHERE ci = ?", ci, null);
+    }
+
+    /**
+     * @param ciExcluida Cédula del usuario que se está modificando, para no compararlo consigo mismo;
+     *                   {@code null} en un alta.
+     * @return {@code true} si otro usuario ya tiene ese correo.
+     */
+    public boolean existeCorreo(String correo, String ciExcluida) throws SQLException {
+        if (ciExcluida == null) {
+            return existe("SELECT 1 FROM usuarios WHERE lower(correo) = lower(?)", correo, null);
+        }
+        return existe("SELECT 1 FROM usuarios WHERE lower(correo) = lower(?) AND ci <> ?", correo, ciExcluida);
+    }
+
+    /**
+     * Registra un usuario con su perfil y su teléfono, en una sola transacción.
+     * Si es Activo, genera una contraseña temporal; si es Inactivo, guarda una clave
+     * aleatoria que nadie conoce, porque solo los usuarios activos reciben credenciales.
+     *
+     * @return La contraseña temporal en texto plano si el usuario es Activo; {@code null} si es Inactivo.
+     */
+    public String crear(Usuario u) throws SQLException {
+        boolean activo = "Activo".equals(u.getEstado());
+        String temporal = generarContraseniaTemporal();
+        String clave = activo ? temporal : generarContraseniaTemporal() + generarContraseniaTemporal();
+
+        Connection con = ConexionBD.getInstancia().getConnection();
+        con.setAutoCommit(false);      // empieza la transacción: nada se guarda todavía
+        try {
+            long idUsuario;
+            String sql = "INSERT INTO usuarios (ci, correo, contrasenia, nombre, apellido, nacionalidad, calle, "
+                    + "num_domicilio, rol, estado, req_cam_clave) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE) "
+                    + "RETURNING id_usuario";
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setString(1, u.getCi());
+                ps.setString(2, u.getCorreo());
+                ps.setString(3, ServicioCifrado.hashPassword(clave));
+                ps.setString(4, u.getNombre());
+                ps.setString(5, u.getApellido());
+                ps.setString(6, u.getNacionalidad());
+                ps.setString(7, vacioANull(u.getCalle()));
+                ps.setString(8, vacioANull(u.getNumDomicilio()));
+                ps.setString(9, u.getRol());
+                ps.setString(10, u.getEstado());
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    idUsuario = rs.getLong("id_usuario");
+                }
+            }
+            // Patrón Factory Method: el perfil correspondiente al rol
+            PerfilUsuarioFactory.crear(u.getRol()).crearPerfil(con, idUsuario);
+            guardarTelefono(con, idUsuario, u.getTelefono());
+            con.commit();              // todo salió bien: se guarda todo junto
+        } catch (SQLException ex) {
+            con.rollback();            // algo falló: se deshace todo
+            throw ex;
+        } finally {
+            con.setAutoCommit(true);   // la conexión vuelve a guardar cada consulta sola
+        }
+        return activo ? temporal : null;
+    }
+
+    /**
+     * Modifica los datos de un usuario existente; si cambia el rol, rehace su perfil.
+     * Todo en una sola transacción.
+     *
+     * @return {@code true} si el usuario existía y se modificó.
+     */
+    public boolean modificar(Usuario u) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        con.setAutoCommit(false);      // empieza la transacción: nada se guarda todavía
+        try {
+            long idUsuario;
+            String rolAnterior;
+            try (PreparedStatement ps = con.prepareStatement("SELECT id_usuario, rol FROM usuarios WHERE ci = ?")) {
+                ps.setString(1, u.getCi());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        con.rollback();
+                        return false;  // no existe un usuario con esa cédula
+                    }
+                    idUsuario = rs.getLong("id_usuario");
+                    rolAnterior = rs.getString("rol");
+                }
+            }
+            String sql = "UPDATE usuarios SET correo = ?, nombre = ?, apellido = ?, nacionalidad = ?, "
+                    + "calle = ?, num_domicilio = ?, rol = ? WHERE id_usuario = ?";
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setString(1, u.getCorreo());
+                ps.setString(2, u.getNombre());
+                ps.setString(3, u.getApellido());
+                ps.setString(4, u.getNacionalidad());
+                ps.setString(5, vacioANull(u.getCalle()));
+                ps.setString(6, vacioANull(u.getNumDomicilio()));
+                ps.setString(7, u.getRol());
+                ps.setLong(8, idUsuario);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = con.prepareStatement("DELETE FROM tele_usuarios WHERE id_usuario = ?")) {
+                ps.setLong(1, idUsuario);
+                ps.executeUpdate();
+            }
+            guardarTelefono(con, idUsuario, u.getTelefono());
+            if (!rolAnterior.equals(u.getRol())) {
+                // Cambió el rol: se borra el perfil anterior y se crea el nuevo
+                try (PreparedStatement psA = con.prepareStatement("DELETE FROM administradores WHERE id_usuario = ?");
+                     PreparedStatement psE = con.prepareStatement("DELETE FROM eval_externos WHERE id_usuario = ?")) {
+                    psA.setLong(1, idUsuario);
+                    psA.executeUpdate();
+                    psE.setLong(1, idUsuario);
+                    psE.executeUpdate();
+                }
+                PerfilUsuarioFactory.crear(u.getRol()).crearPerfil(con, idUsuario);
+            }
+            con.commit();              // todo salió bien: se guarda todo junto
+            return true;
+        } catch (SQLException ex) {
+            con.rollback();            // algo falló: se deshace todo
+            throw ex;
+        } finally {
+            con.setAutoCommit(true);   // la conexión vuelve a guardar cada consulta sola
+        }
+    }
+
+    /** Baja lógica: pasa a Inactivo un usuario Activo. @return {@code true} si se actualizó. */
+    public boolean inactivar(String ci) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(
+                "UPDATE usuarios SET estado = 'Inactivo' WHERE ci = ? AND estado = 'Activo'")) {
+            ps.setString(1, ci);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /**
+     * Pasa a Activo un usuario Inactivo, con una contraseña temporal nueva que debe cambiar al ingresar.
+     *
+     * @return La contraseña temporal en texto plano, o {@code null} si el usuario no estaba Inactivo.
+     */
+    public String reactivar(String ci) throws SQLException {
+        String temporal = generarContraseniaTemporal();
+        Connection con = ConexionBD.getInstancia().getConnection();
+        String sql = "UPDATE usuarios SET estado = 'Activo', contrasenia = ?, req_cam_clave = TRUE "
+                + "WHERE ci = ? AND estado = 'Inactivo'";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, ServicioCifrado.hashPassword(temporal));
+            ps.setString(2, ci);
+            return ps.executeUpdate() > 0 ? temporal : null;
+        }
+    }
+
+    // =========================================================================
+    // AUXILIARES
+    // =========================================================================
+
+    private void guardarTelefono(Connection con, long idUsuario, String telefono) throws SQLException {
+        if (telefono == null || telefono.isBlank()) {
+            return;
+        }
+        try (PreparedStatement ps = con.prepareStatement(
+                "INSERT INTO tele_usuarios (id_usuario, num_telefono) VALUES (?, ?)")) {
+            ps.setLong(1, idUsuario);
+            ps.setString(2, telefono);
+            ps.executeUpdate();
+        }
+    }
+
+    private boolean existe(String sql, String valor1, String valor2) throws SQLException {
+        Connection con = ConexionBD.getInstancia().getConnection();
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, valor1);
+            if (valor2 != null) {
+                ps.setString(2, valor2);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private Usuario leerUno(PreparedStatement ps) throws SQLException {
+        try (ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? mapear(rs) : null;
+        }
+    }
+
+    private Usuario mapear(ResultSet rs) throws SQLException {
+        return new Usuario((int) rs.getLong("id_usuario"), rs.getString("ci"), rs.getString("correo"),
+                rs.getString("nombre"), rs.getString("apellido"), rs.getString("rol"), rs.getString("estado"),
+                rs.getBoolean("req_cam_clave"), rs.getString("nacionalidad"), rs.getString("calle"),
+                rs.getString("num_domicilio"), rs.getString("telefono"));
+    }
+
+    private static String vacioANull(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    /** @return Una contraseña aleatoria de 8 caracteres, sin letras ni números que se confundan. */
+    private static String generarContraseniaTemporal() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            sb.append(CARACTERES_CLAVE.charAt(AZAR.nextInt(CARACTERES_CLAVE.length())));
+        }
+        return sb.toString();
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: AccesoDenegadoException.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\excepciones\AccesoDenegadoException.java" ) 
+ 
+// --- Archivo: AccesoDenegadoException.java --- 
+ 
+package utec.secu.excepciones;
+
+/**
+ * Excepción personalizada de negocio lanzada cuando un usuario intenta realizar
+ * una operación sin los permisos requeridos.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class AccesoDenegadoException extends SecurityException {
+
+    private static final long serialVersionUID = 1L;
+
+    public AccesoDenegadoException(String mensaje) {
+        super(mensaje);
+    }
+
+    public AccesoDenegadoException(String mensaje, Throwable causa) {
+        super(mensaje, causa);
+    }
+}
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: DatoInvalidoException.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\excepciones\DatoInvalidoException.java" ) 
+ 
+// --- Archivo: DatoInvalidoException.java --- 
+ 
+package utec.secu.excepciones;
+
+/**
+ * Excepción de negocio lanzada cuando un dato ingresado no cumple sus reglas
+ * (formato, longitud, rango o existencia). Su mensaje es el que se muestra al usuario.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class DatoInvalidoException extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    public DatoInvalidoException(String mensaje) {
+        super(mensaje);
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: OperacionNoPermitidaException.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\excepciones\OperacionNoPermitidaException.java" ) 
+ 
+// --- Archivo: OperacionNoPermitidaException.java --- 
+ 
+package utec.secu.excepciones;
+
+/**
+ * Excepción de negocio lanzada cuando una operación válida en general no se puede
+ * realizar por el estado actual de los datos (por ejemplo, cambiar una postulación
+ * que ya está en un estado final). Su mensaje es el que se muestra al usuario.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class OperacionNoPermitidaException extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    public OperacionNoPermitidaException(String mensaje) {
+        super(mensaje);
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: PerfilUsuarioFactory.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\factory\PerfilUsuarioFactory.java" ) 
+ 
+// --- Archivo: PerfilUsuarioFactory.java --- 
+ 
+package utec.secu.factory;
+
+import utec.secu.dao.AdministradorDAO;
+import utec.secu.dao.EvaluadorExternoDAO;
+import utec.secu.dao.PerfilUsuarioDAO;
+
+/**
+ * Patrón FACTORY METHOD: encargada de crear la implementación de {@link PerfilUsuarioDAO}
+ * correspondiente al rol de usuario indicado.
+ * Permite que el código cliente solicite el DAO del perfil sin depender
+ * directamente de sus implementaciones concretas.
+ */
+public final class PerfilUsuarioFactory {
+
+    private PerfilUsuarioFactory() {
+        throw new UnsupportedOperationException("Clase de fábrica; no instanciable.");
+    }
+
+    /**
+     * Crea el DAO de perfil correspondiente al rol especificado.
+     *
+     * @param rol Rol del usuario para el cual se necesita crear el DAO.
+     * @return Implementación de {@link PerfilUsuarioDAO} correspondiente al rol.
+     * @throws IllegalArgumentException Si el rol no está contemplado por la fábrica.
+     */
+    public static PerfilUsuarioDAO crear(String rol) {
+        if (rol.equals("Administrador")) {
+            return new AdministradorDAO();
+        } else if (rol.equals("Evaluador externo")) {
+            return new EvaluadorExternoDAO();
+        } else {
+            throw new IllegalArgumentException("Rol desconocido: " + rol);
+        }
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: EstadoPostulacion.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\modelo\EstadoPostulacion.java" ) 
+ 
+// --- Archivo: EstadoPostulacion.java --- 
+ 
+package utec.secu.modelo;
+
+import java.util.List;
+
+/**
+ * Estados posibles de una postulación (CU07).
+ * <p>
+ * Cada estado guarda el valor exacto que acepta la restricción {@code CK_Post_estado}
+ * de la base (sin tildes) y el texto que se muestra en consola (con tildes).
+ * También define qué estados son finales y a cuáles puede pasar el Administrador a mano.
+ * "En evaluación" y "Evaluada" nunca se eligen a mano: los asigna el sistema según el
+ * avance de las evaluaciones (FAQ de CU09).
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public enum EstadoPostulacion {
+    REGISTRADA("Registrada", "Registrada"),
+    EN_REVISION("En revision", "En revisión"),
+    NO_ELEGIBLE("No elegible", "No elegible"),
+    EN_EVALUACION("En evaluacion", "En evaluación"),
+    EVALUADA("Evaluada", "Evaluada"),
+    APROBADA("Aprobada", "Aprobada"),
+    RECHAZADA("Rechazada", "Rechazada"),
+    CANCELADA("Cancelada", "Cancelada");
+
+    private final String valorBD;
+    private final String etiqueta;
+
+    EstadoPostulacion(String valorBD, String etiqueta) {
+        this.valorBD = valorBD;
+        this.etiqueta = etiqueta;
+    }
+
+    /** @return Valor que se guarda en la columna {@code estado} de la base. */
+    public String getValorBD() {
+        return valorBD;
+    }
+
+    /** @return Texto que se muestra en consola. */
+    public String getEtiqueta() {
+        return etiqueta;
+    }
+
+    /**
+     * Obtiene el estado correspondiente a un valor leído de la base.
+     *
+     * @param valor Valor de la columna {@code estado}.
+     * @return Estado correspondiente.
+     * @throws IllegalArgumentException Si el valor no corresponde a ningún estado.
+     */
+    public static EstadoPostulacion desdeBD(String valor) {
+        for (EstadoPostulacion e : values()) {
+            if (e.valorBD.equals(valor)) {
+                return e;
+            }
+        }
+        throw new IllegalArgumentException("Estado de postulación desconocido: " + valor);
+    }
+
+    /** @return {@code true} si el estado ya no admite cambios. */
+    public boolean esFinal() {
+        return this == NO_ELEGIBLE || this == APROBADA || this == RECHAZADA || this == CANCELADA;
+    }
+
+    /** @return {@code true} si la postulación todavía admite modificar sus datos. */
+    public boolean admiteModificarDatos() {
+        return this == REGISTRADA || this == EN_REVISION;
+    }
+
+    /**
+     * Estados a los que el Administrador puede pasar a mano desde este estado,
+     * en el orden en que se muestran en el menú.
+     *
+     * @return Lista de estados permitidos; vacía si el estado es final.
+     */
+    public List<EstadoPostulacion> transicionesManuales() {
+        switch (this) {
+            case REGISTRADA:    return List.of(EN_REVISION, CANCELADA);
+            case EN_REVISION:   return List.of(NO_ELEGIBLE, CANCELADA);
+            case EN_EVALUACION: return List.of(CANCELADA);
+            case EVALUADA:      return List.of(APROBADA, RECHAZADA);
+            default:            return List.of();
+        }
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: Postulacion.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\modelo\Postulacion.java" ) 
+ 
+// --- Archivo: Postulacion.java --- 
+ 
+package utec.secu.modelo;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Representa una postulación y los datos asociados que se muestran en CU07:
+ * postulante, convocatoria, departamento, sede, tutores, documentos y evaluadores.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class Postulacion {
+
+    private final long idPostulacion;
+    private EstadoPostulacion estado;   // lo cambian las transiciones de CU07 y CU09
+    private final LocalDateTime fecSolicitud;
+
+    // Datos del proyecto (editables mientras la postulación está Registrada o En revisión)
+    private int idDeptAcademico;
+    private String deptAcademico;
+    private int idSede;
+    private String sede;
+    private String nomProyecto;
+    private String linInvestigacion;
+    private int canMeses;
+    private String gruInvestigacion;
+    private String otrGruInvestigacion;
+
+    // Datos que CU07 no permite modificar: son final y no tienen setter
+    private final String nombrePostulante;
+    private final String apellidoPostulante;
+    private final String correoPostulante;
+    private final String documentoPostulante;
+    private final String tipoDocumento;
+    private final String convocatoria;
+
+    // Tutores
+    private Long idTutorPrincipal;
+    private String tutorPrincipal;
+    private String correoTutorPrincipal;
+    private Long idCoTutor;
+    private String coTutor;
+
+    // Listas que se muestran en el detalle, ya formateadas
+    private final List<String> documentos = new ArrayList<>();
+    private final List<String> evaluadores = new ArrayList<>();
+
+    /**
+     * Crea una postulación con los datos que no se modifican: identificador, fecha de solicitud,
+     * datos del postulante y convocatoria.
+     */
+    public Postulacion(long idPostulacion, LocalDateTime fecSolicitud, String nombrePostulante,
+                       String apellidoPostulante, String correoPostulante, String documentoPostulante,
+                       String tipoDocumento, String convocatoria) {
+        this.idPostulacion = idPostulacion;
+        this.fecSolicitud = fecSolicitud;
+        this.nombrePostulante = nombrePostulante;
+        this.apellidoPostulante = apellidoPostulante;
+        this.correoPostulante = correoPostulante;
+        this.documentoPostulante = documentoPostulante;
+        this.tipoDocumento = tipoDocumento;
+        this.convocatoria = convocatoria;
+    }
+
+    public long getIdPostulacion() { return idPostulacion; }
+
+    public EstadoPostulacion getEstado() { return estado; }
+    public void setEstado(EstadoPostulacion estado) { this.estado = estado; }
+
+    public LocalDateTime getFecSolicitud() { return fecSolicitud; }
+
+    public int getIdDeptAcademico() { return idDeptAcademico; }
+    public void setIdDeptAcademico(int idDeptAcademico) { this.idDeptAcademico = idDeptAcademico; }
+
+    public String getDeptAcademico() { return deptAcademico; }
+    public void setDeptAcademico(String deptAcademico) { this.deptAcademico = deptAcademico; }
+
+    public int getIdSede() { return idSede; }
+    public void setIdSede(int idSede) { this.idSede = idSede; }
+
+    public String getSede() { return sede; }
+    public void setSede(String sede) { this.sede = sede; }
+
+    public String getNomProyecto() { return nomProyecto; }
+    public void setNomProyecto(String nomProyecto) { this.nomProyecto = nomProyecto; }
+
+    public String getLinInvestigacion() { return linInvestigacion; }
+    public void setLinInvestigacion(String linInvestigacion) { this.linInvestigacion = linInvestigacion; }
+
+    public int getCanMeses() { return canMeses; }
+    public void setCanMeses(int canMeses) { this.canMeses = canMeses; }
+
+    public String getGruInvestigacion() { return gruInvestigacion; }
+    public void setGruInvestigacion(String gruInvestigacion) { this.gruInvestigacion = gruInvestigacion; }
+
+    public String getOtrGruInvestigacion() { return otrGruInvestigacion; }
+    public void setOtrGruInvestigacion(String otrGruInvestigacion) { this.otrGruInvestigacion = otrGruInvestigacion; }
+
+    public String getNombrePostulante() { return nombrePostulante; }
+
+    public String getApellidoPostulante() { return apellidoPostulante; }
+
+    public String getCorreoPostulante() { return correoPostulante; }
+
+    public String getDocumentoPostulante() { return documentoPostulante; }
+
+    public String getTipoDocumento() { return tipoDocumento; }
+
+    public String getConvocatoria() { return convocatoria; }
+
+    public Long getIdTutorPrincipal() { return idTutorPrincipal; }
+    public void setIdTutorPrincipal(Long idTutorPrincipal) { this.idTutorPrincipal = idTutorPrincipal; }
+
+    public String getTutorPrincipal() { return tutorPrincipal; }
+    public void setTutorPrincipal(String tutorPrincipal) { this.tutorPrincipal = tutorPrincipal; }
+
+    public String getCorreoTutorPrincipal() { return correoTutorPrincipal; }
+    public void setCorreoTutorPrincipal(String correoTutorPrincipal) { this.correoTutorPrincipal = correoTutorPrincipal; }
+
+    public Long getIdCoTutor() { return idCoTutor; }
+    public void setIdCoTutor(Long idCoTutor) { this.idCoTutor = idCoTutor; }
+
+    public String getCoTutor() { return coTutor; }
+    public void setCoTutor(String coTutor) { this.coTutor = coTutor; }
+
+    public List<String> getDocumentos() { return documentos; }
+    public List<String> getEvaluadores() { return evaluadores; }
+
+    /** @return Nombre y apellido del postulante. */
+    public String getNombreCompletoPostulante() {
+        return nombrePostulante + " " + apellidoPostulante;
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: Usuario.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\modelo\Usuario.java" ) 
+ 
+// --- Archivo: Usuario.java --- 
+ 
+package utec.secu.modelo;
+
+/**
+ * Representa los datos de un usuario del sistema SECU.
+ * Se utiliza para transportar la información del usuario entre las distintas
+ * capas de la aplicación.
+ */
+public class Usuario {
+    /** Identificador que asigna la base de datos; una vez guardado el usuario, no cambia. */
+    private final int idUsuario;
+    /** Cédula de identidad: identifica al usuario y no cambia nunca, por eso es final y no tiene setter. */
+    private final String ci;
+    private String correo;
+    private String nombre;
+    private String apellido;
+    private String rol;
+    private String estado;
+    private boolean requiereCambioClave;
+    private String nacionalidad;
+    private String calle;
+    private String numDomicilio;
+    private String telefono;
+
+    /**
+     * Crea un usuario con todos sus datos. Es el constructor completo: los demás lo usan
+     * con los datos que tienen, así las asignaciones están en un solo lugar.
+     *
+     * @param idUsuario           Identificador en la base de datos (0 si todavía no se guardó).
+     * @param ci                  Cédula de identidad; no cambia nunca.
+     * @param correo              Correo electrónico.
+     * @param nombre              Nombre.
+     * @param apellido            Apellido.
+     * @param rol                 Rol asignado.
+     * @param estado              Estado actual (Activo o Inactivo).
+     * @param requiereCambioClave Indica si debe cambiar su contraseña al ingresar.
+     * @param nacionalidad        Nacionalidad.
+     * @param calle               Calle del domicilio (opcional).
+     * @param numDomicilio        Número de puerta (opcional).
+     * @param telefono            Teléfono (opcional).
+     */
+    public Usuario(int idUsuario, String ci, String correo, String nombre, String apellido,
+                   String rol, String estado, boolean requiereCambioClave,
+                   String nacionalidad, String calle, String numDomicilio, String telefono) {
+        this.idUsuario = idUsuario;
+        this.ci = ci;
+        this.correo = correo;
+        this.nombre = nombre;
+        this.apellido = apellido;
+        this.rol = rol;
+        this.estado = estado;
+        this.requiereCambioClave = requiereCambioClave;
+        this.nacionalidad = nacionalidad;
+        this.calle = calle;
+        this.numDomicilio = numDomicilio;
+        this.telefono = telefono;
+    }
+
+    /** Crea un usuario guardado, solo con sus datos básicos. */
+    public Usuario(int idUsuario, String ci, String correo, String nombre, String apellido,
+                   String rol, String estado, boolean requiereCambioClave) {
+        this(idUsuario, ci, correo, nombre, apellido, rol, estado, requiereCambioClave, null, null, null, null);
+    }
+
+    /** Crea un usuario que todavía no fue guardado en la base (identificador 0), con sus datos básicos. */
+    public Usuario(String ci, String correo, String nombre, String apellido,
+                   String rol, String estado, boolean requiereCambioClave) {
+        this(0, ci, correo, nombre, apellido, rol, estado, requiereCambioClave, null, null, null, null);
+    }
+
+    /** Crea un usuario todavía no guardado, con sus datos de contacto (para el alta y la modificación). */
+    public Usuario(String ci, String correo, String nombre, String apellido,
+                   String rol, String estado, boolean requiereCambioClave,
+                   String nacionalidad, String calle, String numDomicilio, String telefono) {
+        this(0, ci, correo, nombre, apellido, rol, estado, requiereCambioClave, nacionalidad, calle, numDomicilio, telefono);
+    }
+
+    public String getTelefono() {
+        return telefono;
+    }
+
+    public void setTelefono(String telefono) {
+        this.telefono = telefono;
+    }
+
+    public void setNacionalidad(String nacionalidad) {
+        this.nacionalidad = nacionalidad;
+    }
+
+    public void setCalle(String calle) {
+        this.calle = calle;
+    }
+
+    public void setNumDomicilio(String numDomicilio) {
+        this.numDomicilio = numDomicilio;
+    }
+
+    public String getNacionalidad() {
+        return nacionalidad;
+    }
+
+    public String getCalle() {
+        return calle;
+    }
+
+    public String getNumDomicilio() {
+        return numDomicilio;
+    }
+
+    /**
+     * Obtiene el identificador del usuario.
+     *
+     * @return Identificador del usuario.
+     */
+    public int getIdUsuario() {
+        return idUsuario;
+    }
+
+    /**
+     * Obtiene la cédula de identidad del usuario.
+     *
+     * @return Cédula de identidad del usuario.
+     */
+    public String getCi() {
+        return ci;
+    }
+
+    /**
+     * Obtiene el correo electrónico del usuario.
+     *
+     * @return Correo electrónico del usuario.
+     */
+    public String getCorreo() {
+        return correo;
+    }
+
+    /**
+     * Establece el correo electrónico del usuario.
+     *
+     * @param correo Registra correo electrónico del usuario.
+     */
+    public void setCorreo(String correo) {
+        this.correo = correo;
+    }
+
+    /**
+     * Obtiene el nombre del usuario.
+     *
+     * @return Nombre del usuario.
+     */
+    public String getNombre() {
+        return nombre;
+    }
+
+    /**
+     * Establece el nombre del usuario.
+     *
+     * @param nombre Registra nombre del usuario.
+     */
+    public void setNombre(String nombre) {
+        this.nombre = nombre;
+    }
+
+    /**
+     * Obtiene el apellido del usuario.
+     *
+     * @return Apellido del usuario.
+     */
+    public String getApellido() {
+        return apellido;
+    }
+
+    /**
+     * Establece el apellido del usuario.
+     *
+     * @param apellido Registra apellido del usuario.
+     */
+    public void setApellido(String apellido) {
+        this.apellido = apellido;
+    }
+
+    /**
+     * Obtiene el rol asignado al usuario.
+     *
+     * @return Rol del usuario.
+     */
+    public String getRol() {
+        return rol;
+    }
+
+    /**
+     * Establece el rol del usuario.
+     *
+     * @param rol Nuevo rol asignado al usuario.
+     */
+    public void setRol(String rol) {
+        this.rol = rol;
+    }
+
+    /**
+     * Obtiene el estado actual del usuario.
+     *
+     * @return Estado del usuario.
+     */
+    public String getEstado() {
+        return estado;
+    }
+
+    /**
+     * Establece el estado del usuario.
+     *
+     * @param estado Nuevo estado del usuario.
+     */
+    public void setEstado(String estado) {
+        this.estado = estado;
+    }
+
+    /**
+     * Indica si el usuario debe cambiar su contraseña.
+     *
+     * @return {@code true} si el usuario debe cambiar su contraseña;
+     *         {@code false} en caso contrario.
+     */
+    public boolean isRequiereCambioClave() {
+        return requiereCambioClave;
+    }
+
+    /**
+     * Establece si el usuario debe cambiar su contraseña.
+     *
+     * @param requiereCambioClave {@code true} si el usuario debe cambiar
+     *                            su contraseña; {@code false} en caso contrario.
+     */
+    public void setRequiereCambioClave(boolean requiereCambioClave) {
+        this.requiereCambioClave = requiereCambioClave;
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: PostulacionProxy.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\seguridad\PostulacionProxy.java" ) 
+ 
+// --- Archivo: PostulacionProxy.java --- 
+ 
+package utec.secu.seguridad;
+
+import utec.secu.dao.PostulacionDAO;
+import utec.secu.modelo.EstadoPostulacion;
+import utec.secu.modelo.Postulacion;
+import utec.secu.modelo.Usuario;
+
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Patrón PROXY para CU07.
+ * Intercepta cada llamada a {@link PostulacionDAO} y verifica que el usuario en sesión
+ * esté activo y sea Administrador antes de delegar en la base de datos.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class PostulacionProxy extends ProxyBase {
+
+    private final PostulacionDAO postulacionDAO;
+
+    public PostulacionProxy() {
+        this.postulacionDAO = new PostulacionDAO();
+    }
+
+    public List<Postulacion> buscar(Usuario sesion, PostulacionDAO.Filtro filtro, String valor) throws SQLException {
+        validarPermisoAdmin(sesion, "consultar postulaciones");
+        return postulacionDAO.buscar(filtro, valor);
+    }
+
+    public List<Postulacion> buscarPorRango(Usuario sesion, LocalDate inicio, LocalDate fin) throws SQLException {
+        validarPermisoAdmin(sesion, "consultar postulaciones");
+        return postulacionDAO.buscarPorRango(inicio, fin);
+    }
+
+    public List<Postulacion> listarTodas(Usuario sesion) throws SQLException {
+        validarPermisoAdmin(sesion, "consultar postulaciones");
+        return postulacionDAO.listarTodas();
+    }
+
+    public Postulacion buscarPorId(Usuario sesion, long id) throws SQLException {
+        validarPermisoAdmin(sesion, "consultar postulaciones");
+        return postulacionDAO.buscarPorId(id);
+    }
+
+    public Map<Integer, String> listarDepartamentos(Usuario sesion) throws SQLException {
+        validarPermisoAdmin(sesion, "modificar postulaciones");
+        return postulacionDAO.listarDepartamentos();
+    }
+
+    public Map<Integer, String> listarSedes(Usuario sesion) throws SQLException {
+        validarPermisoAdmin(sesion, "modificar postulaciones");
+        return postulacionDAO.listarSedes();
+    }
+
+    public Long buscarTutorPorCorreo(Usuario sesion, String correo) throws SQLException {
+        validarPermisoAdmin(sesion, "modificar postulaciones");
+        return postulacionDAO.buscarTutorPorCorreo(correo);
+    }
+
+    public boolean actualizarDatos(Usuario sesion, Postulacion p, Long idTutorPrincipal) throws SQLException {
+        validarPermisoAdmin(sesion, "modificar postulaciones");
+        return postulacionDAO.actualizarDatos(p, idTutorPrincipal);
+    }
+
+    public boolean cambiarEstado(Usuario sesion, long id, EstadoPostulacion actual, EstadoPostulacion nuevo)
+            throws SQLException {
+        validarPermisoAdmin(sesion, "cambiar el estado de postulaciones");
+        return postulacionDAO.cambiarEstado(id, actual, nuevo);
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: ProxyBase.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\seguridad\ProxyBase.java" ) 
+ 
+// --- Archivo: ProxyBase.java --- 
+ 
+package utec.secu.seguridad;
+
+import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.modelo.Usuario;
+
+/**
+ * Base común de los Proxy de seguridad.
+ * Concentra la verificación de sesión activa y de rol para que cada Proxy
+ * ({@link SeguridadProxy}, {@link PostulacionProxy}) la reutilice sin duplicarla.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public abstract class ProxyBase {
+
+    /**
+     * Verifica que exista un usuario en sesión y que esté activo.
+     *
+     * @param usuario Usuario de la sesión.
+     * @throws AccesoDenegadoException Si no hay sesión o el usuario no está activo.
+     */
+    protected void validarSesionActiva(Usuario usuario) {
+        if (usuario == null) {
+            throw new AccesoDenegadoException("Acceso denegado: Debe iniciar sesión previamente.");
+        }
+        if (!"Activo".equalsIgnoreCase(usuario.getEstado())) {
+            throw new AccesoDenegadoException("Acceso denegado: El usuario de sesión no se encuentra activo.");
+        }
+    }
+
+    /**
+     * Verifica que el usuario en sesión esté activo y tenga rol Administrador.
+     *
+     * @param usuario   Usuario de la sesión.
+     * @param operacion Descripción de la operación, para el mensaje de error.
+     * @throws AccesoDenegadoException Si no cumple alguna de las dos condiciones.
+     */
+    protected void validarPermisoAdmin(Usuario usuario, String operacion) {
+        validarSesionActiva(usuario);
+        if (!esAdmin(usuario)) {
+            throw new AccesoDenegadoException("Acceso denegado: Se requieren permisos de Administrador para " + operacion + ".");
+        }
+    }
+
+    /**
+     * @param usuario Usuario a evaluar.
+     * @return {@code true} si el usuario tiene rol Administrador.
+     */
+    protected boolean esAdmin(Usuario usuario) {
+        return usuario != null && "Administrador".equalsIgnoreCase(usuario.getRol());
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: SeguridadProxy.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\seguridad\SeguridadProxy.java" ) 
+ 
+// --- Archivo: SeguridadProxy.java --- 
+ 
+package utec.secu.seguridad;
+
+import utec.secu.dao.UsuarioDAO;
+import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.modelo.Usuario;
+
+import java.sql.SQLException;
+import java.util.List;
+
+/**
+ * Patrón PROXY para CU01 y CU03.
+ * <p>
+ * Intercepta las llamadas a {@link UsuarioDAO} y verifica sesión activa y rol antes de
+ * delegar en la base de datos. Las operaciones previas al inicio de sesión (autenticar y
+ * recuperar la contraseña) no exigen sesión.
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 3.0
+ */
+public class SeguridadProxy extends ProxyBase {
+
+    private final UsuarioDAO usuarioDAO;
+
+    public SeguridadProxy() {
+        this.usuarioDAO = new UsuarioDAO();
+    }
+
+    // =========================================================================
+    // 1. AUTENTICACIÓN Y RECUPERACIÓN (sin sesión)
+    // =========================================================================
+
+    public Usuario autenticar(String correo, String contrasenia) throws SQLException {
+        return usuarioDAO.autenticar(correo, contrasenia);
+    }
+
+    public String recuperarContrasenia(String correo) throws SQLException {
+        return usuarioDAO.recuperarContrasenia(correo);
+    }
+
+    // =========================================================================
+    // 2. CAMBIO DE CONTRASEÑA (con sesión)
+    // =========================================================================
+
+    public boolean cambiarContrasenia(Usuario usuarioSesion, String ciTarget, String nuevaContrasenia) throws SQLException {
+        validarSesionActiva(usuarioSesion);
+        if (!usuarioSesion.getCi().equals(ciTarget) && !esAdmin(usuarioSesion)) {
+            throw new AccesoDenegadoException("Acceso denegado: No tiene permisos para modificar credenciales ajenas.");
+        }
+        return usuarioDAO.cambiarContrasenia(ciTarget, nuevaContrasenia);
+    }
+
+    // =========================================================================
+    // 3. GESTIÓN DE USUARIOS (CU03, solo Administrador)
+    // =========================================================================
+
+    public List<Usuario> listarTodosLosUsuarios(Usuario usuarioSesion) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "consultar el listado completo de usuarios");
+        return usuarioDAO.listarTodos();
+    }
+
+    public Usuario buscarPorCi(Usuario usuarioSesion, String ci) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "buscar usuarios por cédula");
+        return usuarioDAO.buscarPorCi(ci);
+    }
+
+    public boolean existeCi(Usuario usuarioSesion, String ci) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "crear usuarios");
+        return usuarioDAO.existeCi(ci);
+    }
+
+    public boolean existeCorreo(Usuario usuarioSesion, String correo, String ciExcluida) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "crear o modificar usuarios");
+        return usuarioDAO.existeCorreo(correo, ciExcluida);
+    }
+
+    public String crearUsuario(Usuario usuarioSesion, Usuario nuevo) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "crear usuarios");
+        return usuarioDAO.crear(nuevo);
+    }
+
+    public boolean modificarUsuario(Usuario usuarioSesion, Usuario datos) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "modificar usuarios");
+        return usuarioDAO.modificar(datos);
+    }
+
+    public String restablecerContrasenia(Usuario usuarioSesion, String ci) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "restablecer contraseñas de usuarios");
+        return usuarioDAO.restablecerContrasenia(ci);
+    }
+
+    public boolean darDeBajaUsuario(Usuario usuarioSesion, String ci) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "dar de baja usuarios");
+        return usuarioDAO.inactivar(ci);
+    }
+
+    public String reactivarUsuario(Usuario usuarioSesion, String ci) throws SQLException {
+        validarPermisoAdmin(usuarioSesion, "reactivar usuarios");
+        return usuarioDAO.reactivar(ci);
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: ServicioCifrado.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\seguridad\ServicioCifrado.java" ) 
+ 
+// --- Archivo: ServicioCifrado.java --- 
+ 
+package utec.secu.seguridad;
+
+import java.security.NoSuchAlgorithmException;
+
+/**
+ * Clase de servicio responsable del cifrado y descifrado artesanal
+ * utilizando funciones dinámicas basadas en la posición para evitar
+ * hardcodeo de constantes o claves compartigas.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 2.0
+ */
+public final class ServicioCifrado {
+
+    private ServicioCifrado() {
+        throw new UnsupportedOperationException("Clase de utilidades; no instanciable.");
+    }
+
+    /**
+     * Cifra el texto plano aplicando un factor dinámico basado en el índice del carácter.
+     * Fórmula: código + (índice + 1)
+     */
+    public static String cifrar(String textoPlano) {
+        if (textoPlano == null) return null;
+
+        StringBuilder cifrado = new StringBuilder();
+        for (int i = 0; i < textoPlano.length(); i++) {
+            char c = textoPlano.charAt(i);
+            // El desplazamiento cambia para cada letra según su posición (i + 1)
+            int desplazamiento = i + 1;
+            char caracterCifrado = (char) (c + desplazamiento);
+            cifrado.append(caracterCifrado);
+        }
+        return cifrado.toString();
+    }
+
+    /**
+     * Descifra el texto aplicando la operación inversa usando la misma lógica de indice.
+     */
+    public static String descifrar(String textoCifrado) {
+        if (textoCifrado == null) return null;
+
+        StringBuilder descifrado = new StringBuilder();
+        for (int i = 0; i < textoCifrado.length(); i++) {
+            char c = textoCifrado.charAt(i);
+            int desplazamiento = i + 1;
+            char caracterOriginal = (char) (c - desplazamiento);
+            descifrado.append(caracterOriginal);
+        }
+        return descifrado.toString();
+    }
+    public static String hashPassword(String textoPlano) {
+        return cifrar(textoPlano);
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: PostulacionService.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\servicio\PostulacionService.java" ) 
+ 
+// --- Archivo: PostulacionService.java --- 
+ 
+package utec.secu.servicio;
+
+import utec.secu.dao.PostulacionDAO.Filtro;
+import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.OperacionNoPermitidaException;
+import utec.secu.modelo.EstadoPostulacion;
+import utec.secu.modelo.Postulacion;
+import utec.secu.modelo.Usuario;
+import utec.secu.seguridad.PostulacionProxy;
+
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Patrón FACADE para CU07: Gestión y revisión de postulaciones.
+ * <p>
+ * Es el único punto de entrada del menú a las postulaciones. Aplica las reglas de
+ * negocio (formato y orden de fechas, estados editables, transiciones permitidas,
+ * datos válidos) antes de delegar en {@link PostulacionProxy}, que controla el acceso.
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class PostulacionService {
+
+    public static final String MSG_NO_ENCONTRADA = "No se encontró una postulación con ese identificador.";
+    public static final String MSG_RANGO = "El rango de fechas no es válido: la fecha de inicio debe ser "
+            + "anterior o igual a la de fin.";
+    public static final String MSG_FECHA = "La fecha no es válida: usá el formato dd/mm/aaaa.";
+    public static final String MSG_ESTADO_FINAL = "La postulación está en un estado final y no admite cambios.";
+    public static final String MSG_NO_MODIFICABLE = "Solo se pueden modificar postulaciones Registradas o En revisión.";
+    public static final String MSG_MESES = "La Cantidad de meses no es válida: debe ser un número entero mayor que 0.";
+    public static final String MSG_TUTOR_INEXISTENTE = "No existe un tutor UTEC registrado con ese correo.";
+    public static final String MSG_TUTOR_ES_COTUTOR = "Ese tutor ya es co-tutor de esta postulación.";
+
+    private static final DateTimeFormatter FORMATO_FECHA =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+
+    private final PostulacionProxy proxy;
+
+    public PostulacionService() {
+        this.proxy = new PostulacionProxy();
+    }
+
+    // =========================================================================
+    // 1. BÚSQUEDA Y CONSULTA
+    // =========================================================================
+
+    /**
+     * Busca postulaciones por un filtro de texto (búsqueda parcial, sin distinguir mayúsculas).
+     *
+     * @throws DatoInvalidoException Si el valor está vacío.
+     */
+    public List<Postulacion> buscar(Usuario sesion, Filtro filtro, String valor) throws SQLException {
+        String texto = valor == null ? "" : valor.trim();
+        if (texto.isEmpty()) {
+            throw new DatoInvalidoException("Ingresá un valor para buscar.");
+        }
+        return proxy.buscar(sesion, filtro, texto);
+    }
+
+    /** Busca las postulaciones que están en un estado. */
+    public List<Postulacion> buscarPorEstado(Usuario sesion, EstadoPostulacion estado) throws SQLException {
+        return proxy.buscar(sesion, Filtro.ESTADO, estado.getValorBD());
+    }
+
+    /**
+     * Busca por fecha de solicitud, con ambos extremos incluidos.
+     *
+     * @throws DatoInvalidoException Si la fecha de inicio es posterior a la de fin.
+     */
+    public List<Postulacion> buscarPorRango(Usuario sesion, LocalDate inicio, LocalDate fin) throws SQLException {
+        validarRango(inicio, fin);
+        return proxy.buscarPorRango(sesion, inicio, fin);
+    }
+
+    public List<Postulacion> listarTodas(Usuario sesion) throws SQLException {
+        return proxy.listarTodas(sesion);
+    }
+
+    /**
+     * Obtiene el detalle completo de una postulación.
+     *
+     * @throws DatoInvalidoException Si no existe una postulación con ese identificador.
+     */
+    public Postulacion obtenerDetalle(Usuario sesion, long id) throws SQLException {
+        Postulacion p = proxy.buscarPorId(sesion, id);
+        if (p == null) {
+            throw new DatoInvalidoException(MSG_NO_ENCONTRADA);
+        }
+        return p;
+    }
+
+    // =========================================================================
+    // 2. MODIFICACIÓN DE DATOS
+    // =========================================================================
+
+    /**
+     * Obtiene una postulación para modificarla.
+     *
+     * @throws OperacionNoPermitidaException Si no está Registrada ni En revisión.
+     */
+    public Postulacion obtenerParaModificar(Usuario sesion, long id) throws SQLException {
+        Postulacion p = obtenerDetalle(sesion, id);
+        if (!p.getEstado().admiteModificarDatos()) {
+            throw new OperacionNoPermitidaException(MSG_NO_MODIFICABLE);
+        }
+        return p;
+    }
+
+    public Map<Integer, String> listarDepartamentos(Usuario sesion) throws SQLException {
+        return proxy.listarDepartamentos(sesion);
+    }
+
+    public Map<Integer, String> listarSedes(Usuario sesion) throws SQLException {
+        return proxy.listarSedes(sesion);
+    }
+
+    /**
+     * Busca el tutor que pasará a ser el tutor principal.
+     *
+     * @return Identificador del tutor.
+     * @throws DatoInvalidoException Si no existe o ya es el co-tutor de la postulación.
+     */
+    public long resolverTutorPrincipal(Usuario sesion, Postulacion p, String correo) throws SQLException {
+        Long id = proxy.buscarTutorPorCorreo(sesion, correo.trim());
+        if (id == null) {
+            throw new DatoInvalidoException(MSG_TUTOR_INEXISTENTE);
+        }
+        if (id.equals(p.getIdCoTutor())) {
+            throw new DatoInvalidoException(MSG_TUTOR_ES_COTUTOR);
+        }
+        return id;
+    }
+
+    /**
+     * Guarda los datos editados y, si se indica, el nuevo tutor principal.
+     *
+     * @param idTutorPrincipal Nuevo tutor principal, o {@code null} si no cambia.
+     * @throws DatoInvalidoException         Si algún dato no es válido.
+     * @throws OperacionNoPermitidaException Si la postulación dejó de ser modificable.
+     */
+    public void guardarCambios(Usuario sesion, Postulacion p, Long idTutorPrincipal) throws SQLException {
+        validarTexto("Nombre del proyecto", p.getNomProyecto(), 150);
+        validarTexto("Línea de investigación", p.getLinInvestigacion(), 100);
+        validarTexto("Grupo de investigación", p.getGruInvestigacion(), 100);
+        if (p.getCanMeses() <= 0) {
+            throw new DatoInvalidoException(MSG_MESES);
+        }
+        if (!proxy.actualizarDatos(sesion, p, idTutorPrincipal)) {
+            throw new OperacionNoPermitidaException(MSG_NO_MODIFICABLE);
+        }
+    }
+
+    // =========================================================================
+    // 3. CAMBIO DE ESTADO
+    // =========================================================================
+
+    /**
+     * Obtiene una postulación para cambiar su estado.
+     *
+     * @throws OperacionNoPermitidaException Si está en un estado final.
+     */
+    public Postulacion obtenerParaCambiarEstado(Usuario sesion, long id) throws SQLException {
+        Postulacion p = obtenerDetalle(sesion, id);
+        if (p.getEstado().esFinal()) {
+            throw new OperacionNoPermitidaException(MSG_ESTADO_FINAL);
+        }
+        return p;
+    }
+
+    /**
+     * Cambia el estado de una postulación a uno de los permitidos desde su estado actual.
+     * "En evaluación" y "Evaluada" nunca se aceptan: los asigna el sistema.
+     *
+     * @throws OperacionNoPermitidaException Si el estado es final, la transición no está
+     *                                       permitida o el estado cambió en otra sesión.
+     */
+    public void cambiarEstado(Usuario sesion, long id, EstadoPostulacion nuevo) throws SQLException {
+        Postulacion p = obtenerParaCambiarEstado(sesion, id);
+        EstadoPostulacion actual = p.getEstado();
+        if (!actual.transicionesManuales().contains(nuevo)) {
+            throw new OperacionNoPermitidaException("Opción inválida.");
+        }
+        if (!proxy.cambiarEstado(sesion, id, actual, nuevo)) {
+            throw new OperacionNoPermitidaException(
+                    "El estado de la postulación cambió mientras se editaba. Volvé a intentarlo.");
+        }
+    }
+
+    // =========================================================================
+    // VALIDACIONES DE DATOS (también las usa el menú al pedir cada dato)
+    // =========================================================================
+
+    /** @throws DatoInvalidoException Si el texto no es una fecha válida dd/mm/aaaa. */
+    public static LocalDate parsearFecha(String texto) {
+        try {
+            return LocalDate.parse(texto.trim(), FORMATO_FECHA);
+        } catch (DateTimeParseException | NullPointerException ex) {
+            throw new DatoInvalidoException(MSG_FECHA);
+        }
+    }
+
+    /** @throws DatoInvalidoException Si la fecha de inicio es posterior a la de fin. */
+    public static void validarRango(LocalDate inicio, LocalDate fin) {
+        if (inicio.isAfter(fin)) {
+            throw new DatoInvalidoException(MSG_RANGO);
+        }
+    }
+
+    /** @throws DatoInvalidoException Si el texto no es un identificador numérico. */
+    public static long parsearId(String texto) {
+        try {
+            return Long.parseLong(texto.trim());
+        } catch (NumberFormatException | NullPointerException ex) {
+            throw new DatoInvalidoException(MSG_NO_ENCONTRADA);
+        }
+    }
+
+    /** @throws DatoInvalidoException Si no es un entero mayor que 0. */
+    public static int validarMeses(String texto) {
+        try {
+            int meses = Integer.parseInt(texto.trim());
+            if (meses > 0) {
+                return meses;
+            }
+        } catch (NumberFormatException | NullPointerException ex) {
+            // se informa abajo con el mismo mensaje
+        }
+        throw new DatoInvalidoException(MSG_MESES);
+    }
+
+    /** @throws DatoInvalidoException Si el texto está vacío o supera el máximo. */
+    public static String validarTexto(String campo, String valor, int maximo) {
+        String texto = valor == null ? "" : valor.trim();
+        if (texto.isEmpty() || texto.length() > maximo) {
+            throw new DatoInvalidoException(campo + " no es válido: debe tener entre 1 y " + maximo + " caracteres.");
+        }
+        return texto;
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: ServicioCorreo.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\servicio\ServicioCorreo.java" ) 
+ 
+// --- Archivo: ServicioCorreo.java --- 
+ 
+package utec.secu.servicio;
+
+import utec.secu.excepciones.OperacionNoPermitidaException;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * Envío de correos simulado (MVP).
+ * <p>
+ * En lugar de mandar un correo real, agrega cada mensaje al archivo
+ * {@code correos_simulados/bandeja_salida.txt}, en la carpeta desde donde se ejecuta
+ * la aplicación. Así las contraseñas temporales nunca se muestran en la consola,
+ * como pide la pauta de Programación.
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public final class ServicioCorreo {
+
+    private static final Path BANDEJA = Paths.get("correos_simulados", "bandeja_salida.txt");
+    private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+
+    private ServicioCorreo() {
+        throw new UnsupportedOperationException("Clase de utilidades; no instanciable.");
+    }
+
+    /**
+     * Registra un correo en la bandeja de salida simulada.
+     *
+     * @throws OperacionNoPermitidaException Si no se pudo escribir el archivo.
+     */
+    public static void enviar(String destinatario, String asunto, String cuerpo) {
+        String mensaje = "========================================" + System.lineSeparator()
+                + "Fecha:  " + LocalDateTime.now().format(FORMATO) + System.lineSeparator()
+                + "Para:   " + destinatario + System.lineSeparator()
+                + "Asunto: " + asunto + System.lineSeparator() + System.lineSeparator()
+                + cuerpo + System.lineSeparator() + System.lineSeparator();
+        try {
+            Files.createDirectories(BANDEJA.getParent());
+            Files.writeString(BANDEJA, mensaje, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException ex) {
+            throw new OperacionNoPermitidaException("No se pudo enviar el correo simulado: " + ex.getMessage());
+        }
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: UsuarioService.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\servicio\UsuarioService.java" ) 
+ 
+// --- Archivo: UsuarioService.java --- 
+ 
+package utec.secu.servicio;
+
+import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.OperacionNoPermitidaException;
+import utec.secu.modelo.Usuario;
+import utec.secu.seguridad.SeguridadProxy;
+
+import java.sql.SQLException;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * Patrón FACADE para CU01 (acceso) y CU03 (gestión de usuarios).
+ * <p>
+ * Es el único punto de entrada de la consola a los usuarios. Aplica todas las reglas de
+ * negocio (formato de cada dato, duplicados, estados, política de contraseñas) antes de
+ * delegar en {@link SeguridadProxy}, y envía por correo simulado las contraseñas
+ * temporales, que nunca se muestran en consola.
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 2.0
+ */
+public class UsuarioService {
+
+    // ---------- Mensajes (los mismos que esperan los casos de prueba) ----------
+    public static final String MSG_OBLIGATORIOS = "El correo y la contraseña son campos obligatorios.";
+    public static final String MSG_MINIMO_CLAVE = "La contraseña debe tener al menos 6 caracteres.";
+    public static final String MSG_NO_COINCIDEN = "Las contraseñas no coinciden.";
+    public static final String MSG_RECUPERACION = "Si el correo corresponde a un usuario activo, se generó "
+            + "una nueva contraseña temporal y se envió al correo registrado.";
+    public static final String MSG_NOMBRE = "El Nombre no es válido: debe tener entre 2 y 50 caracteres "
+            + "y solo letras, espacios, apóstrofes o guiones.";
+    public static final String MSG_APELLIDO = "El Apellido no es válido: debe tener entre 2 y 50 caracteres "
+            + "y solo letras, espacios, apóstrofes o guiones.";
+    public static final String MSG_CEDULA = "La Cédula no es válida: debe tener 7 u 8 dígitos, sin puntos ni "
+            + "guion, y un dígito verificador correcto.";
+    public static final String MSG_CEDULA_DUPLICADA = "Ya existe un usuario registrado con esa cédula.";
+    public static final String MSG_CORREO = "El Correo no es válido.";
+    public static final String MSG_CORREO_DUPLICADO = "Ya existe un usuario registrado con ese correo.";
+    public static final String MSG_TELEFONO = "El Teléfono no es válido: solo números, con prefijo + opcional, "
+            + "entre 6 y 20 dígitos.";
+    public static final String MSG_NACIONALIDAD = "La Nacionalidad no es válida: elegí una opción de 1 a 5.";
+    public static final String MSG_CALLE = "La Calle no es válida: debe tener entre 2 y 40 caracteres.";
+    public static final String MSG_NUMERO = "El Número no es válido: debe tener hasta 8 caracteres.";
+    public static final String MSG_ROL = "El Rol no es válido: elegí 1 o 2.";
+    public static final String MSG_ESTADO = "El Estado no es válido: elegí 1 o 2.";
+    public static final String MSG_NO_EXISTE = "No se encontró un usuario con esa cédula.";
+
+    /** Valores permitidos, en el orden en que se muestran (supuestos documentados según la FAQ). */
+    public static final List<String> NACIONALIDADES =
+            List.of("Uruguaya", "Argentina", "Brasileña", "Chilena", "Paraguaya");
+    public static final List<String> ROLES = List.of("Administrador", "Evaluador externo");
+    public static final List<String> ESTADOS = List.of("Activo", "Inactivo");
+
+    private static final Pattern NOMBRE = Pattern.compile("^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ '-]{2,50}$");
+    private static final Pattern CEDULA = Pattern.compile("^\\d{7,8}$");
+    private static final Pattern CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern TELEFONO = Pattern.compile("^\\+?\\d{6,20}$");
+    private static final int[] COEFICIENTES_CI = {2, 9, 8, 7, 6, 3, 4};
+
+    private final SeguridadProxy seguridadProxy;
+
+    public UsuarioService() {
+        this.seguridadProxy = new SeguridadProxy();
+    }
+
+    // =========================================================================
+    // 1. ACCESO Y CONTRASEÑAS (CU01)
+    // =========================================================================
+
+    /**
+     * @return El usuario autenticado, o {@code null} si las credenciales no son válidas o está Inactivo.
+     * @throws DatoInvalidoException Si falta el correo o la contraseña.
+     */
+    public Usuario autenticar(String correo, String contrasenia) throws SQLException {
+        if (correo == null || correo.isBlank() || contrasenia == null || contrasenia.isBlank()) {
+            throw new DatoInvalidoException(MSG_OBLIGATORIOS);
+        }
+        return seguridadProxy.autenticar(correo.trim(), contrasenia);
+    }
+
+    /** @return {@code true} si la contraseña indicada es la vigente del usuario en sesión. */
+    public boolean verificarContraseniaActual(Usuario sesion, String actual) throws SQLException {
+        return actual != null && !actual.isEmpty() && seguridadProxy.autenticar(sesion.getCorreo(), actual) != null;
+    }
+
+    /** Cambia la contraseña del usuario en sesión, aplicando la política de contraseñas. */
+    public void cambiarContrasenia(Usuario sesion, String nueva) throws SQLException {
+        validarNuevaContrasenia(nueva);
+        seguridadProxy.cambiarContrasenia(sesion, sesion.getCi(), nueva);
+    }
+
+    /**
+     * Recuperación de contraseña: si el correo es de un usuario Activo, escribe una contraseña
+     * temporal sobre la anterior y la envía por correo. Si no lo es, no hace nada: la consola
+     * muestra siempre el mismo mensaje, para no revelar qué correos existen.
+     */
+    public void recuperarContrasenia(String correo) throws SQLException {
+        if (correo == null || correo.isBlank()) {
+            return;
+        }
+        String temporal = seguridadProxy.recuperarContrasenia(correo.trim());
+        if (temporal != null) {
+            enviarContraseniaTemporal(correo.trim(), temporal, "Pediste recuperar tu contraseña de SECU.");
+        }
+    }
+
+    // =========================================================================
+    // 2. GESTIÓN DE USUARIOS (CU03)
+    // =========================================================================
+
+    public List<Usuario> listarTodosLosUsuarios(Usuario sesion) throws SQLException {
+        return seguridadProxy.listarTodosLosUsuarios(sesion);
+    }
+
+    /**
+     * @return El usuario con esa cédula.
+     * @throws DatoInvalidoException Si no existe.
+     */
+    public Usuario obtenerUsuario(Usuario sesion, String ci) throws SQLException {
+        Usuario u = seguridadProxy.buscarPorCi(sesion, ci == null ? "" : ci.trim());
+        if (u == null) {
+            throw new DatoInvalidoException(MSG_NO_EXISTE);
+        }
+        return u;
+    }
+
+    /** @throws DatoInvalidoException Si ya hay un usuario con esa cédula. */
+    public void verificarCedulaDisponible(Usuario sesion, String ci) throws SQLException {
+        if (seguridadProxy.existeCi(sesion, ci)) {
+            throw new DatoInvalidoException(MSG_CEDULA_DUPLICADA);
+        }
+    }
+
+    /**
+     * @param ciPropia Cédula del usuario que se modifica, o {@code null} en un alta.
+     * @throws DatoInvalidoException Si otro usuario ya tiene ese correo.
+     */
+    public void verificarCorreoDisponible(Usuario sesion, String correo, String ciPropia) throws SQLException {
+        if (seguridadProxy.existeCorreo(sesion, correo, ciPropia)) {
+            throw new DatoInvalidoException(MSG_CORREO_DUPLICADO);
+        }
+    }
+
+    /**
+     * Registra un usuario. Si es Activo, le envía la contraseña temporal por correo.
+     *
+     * @return {@code true} si se envió la contraseña temporal (usuario Activo).
+     */
+    public boolean crearUsuario(Usuario sesion, Usuario nuevo) throws SQLException {
+        validarDatosPersonales(nuevo);
+        if (!validarCedula(nuevo.getCi()).equals(nuevo.getCi())) {
+            throw new DatoInvalidoException(MSG_CEDULA);   // la cédula llega sin espacios ni puntos
+        }
+        if (!NACIONALIDADES.contains(nuevo.getNacionalidad())) {
+            throw new DatoInvalidoException(MSG_NACIONALIDAD);
+        }
+        if (!ROLES.contains(nuevo.getRol())) {
+            throw new DatoInvalidoException(MSG_ROL);
+        }
+        if (!ESTADOS.contains(nuevo.getEstado())) {
+            throw new DatoInvalidoException(MSG_ESTADO);
+        }
+        verificarCedulaDisponible(sesion, nuevo.getCi());
+        verificarCorreoDisponible(sesion, nuevo.getCorreo(), null);
+
+        String temporal = seguridadProxy.crearUsuario(sesion, nuevo);
+        if (temporal == null) {
+            return false;
+        }
+        enviarContraseniaTemporal(nuevo.getCorreo(), temporal, "Se creó tu usuario en SECU.");
+        return true;
+    }
+
+    /**
+     * Modifica los datos de un usuario existente. La cédula no se modifica y el estado
+     * se cambia solo con la baja o la reactivación.
+     */
+    public void modificarUsuario(Usuario sesion, Usuario datos) throws SQLException {
+        Usuario actual = obtenerUsuario(sesion, datos.getCi());
+        validarDatosPersonales(datos);
+        if (!NACIONALIDADES.contains(datos.getNacionalidad())
+                && !datos.getNacionalidad().equals(actual.getNacionalidad())) {
+            throw new DatoInvalidoException(MSG_NACIONALIDAD);
+        }
+        if (!ROLES.contains(datos.getRol())) {
+            throw new DatoInvalidoException(MSG_ROL);
+        }
+        verificarCorreoDisponible(sesion, datos.getCorreo(), datos.getCi());
+        if (!seguridadProxy.modificarUsuario(sesion, datos)) {
+            throw new DatoInvalidoException(MSG_NO_EXISTE);
+        }
+    }
+
+    /** Genera una contraseña temporal para un usuario Activo y se la envía por correo. */
+    public void restablecerContrasenia(Usuario sesion, String ci) throws SQLException {
+        Usuario u = obtenerUsuario(sesion, ci);
+        verificarPuedeRestablecer(u);
+        String temporal = seguridadProxy.restablecerContrasenia(sesion, u.getCi());
+        if (temporal == null) {
+            throw new OperacionNoPermitidaException("Solo se puede restablecer la contraseña de un usuario activo.");
+        }
+        enviarContraseniaTemporal(u.getCorreo(), temporal, "Se restableció tu contraseña de SECU.");
+    }
+
+    /** Baja lógica: pasa un usuario Activo a Inactivo. */
+    public void darDeBaja(Usuario sesion, String ci) throws SQLException {
+        Usuario u = obtenerUsuario(sesion, ci);
+        verificarPuedeDarDeBaja(u);
+        if (!seguridadProxy.darDeBajaUsuario(sesion, u.getCi())) {
+            throw new OperacionNoPermitidaException("Solo se puede dar de baja a un usuario activo.");
+        }
+    }
+
+    /** Pasa un usuario Inactivo a Activo y le envía una contraseña temporal nueva. */
+    public void reactivar(Usuario sesion, String ci) throws SQLException {
+        Usuario u = obtenerUsuario(sesion, ci);
+        verificarPuedeReactivar(u);
+        String temporal = seguridadProxy.reactivarUsuario(sesion, u.getCi());
+        if (temporal == null) {
+            throw new OperacionNoPermitidaException("Solo se puede reactivar a un usuario inactivo.");
+        }
+        enviarContraseniaTemporal(u.getCorreo(), temporal, "Se reactivó tu usuario de SECU.");
+    }
+
+    /** @throws OperacionNoPermitidaException Si el usuario no está Activo. */
+    public static void verificarPuedeRestablecer(Usuario u) {
+        if (!"Activo".equals(u.getEstado())) {
+            throw new OperacionNoPermitidaException("Solo se puede restablecer la contraseña de un usuario activo.");
+        }
+    }
+
+    /** @throws OperacionNoPermitidaException Si el usuario no está Activo. */
+    public static void verificarPuedeDarDeBaja(Usuario u) {
+        if (!"Activo".equals(u.getEstado())) {
+            throw new OperacionNoPermitidaException("Solo se puede dar de baja a un usuario activo.");
+        }
+    }
+
+    /** @throws OperacionNoPermitidaException Si el usuario no está Inactivo. */
+    public static void verificarPuedeReactivar(Usuario u) {
+        if (!"Inactivo".equals(u.getEstado())) {
+            throw new OperacionNoPermitidaException("Solo se puede reactivar a un usuario inactivo.");
+        }
+    }
+
+    // =========================================================================
+    // VALIDACIONES DE DATOS (también las usa la consola al pedir cada dato)
+    // =========================================================================
+
+    public static void validarNuevaContrasenia(String nueva) {
+        if (nueva == null || nueva.length() < 6) {
+            throw new DatoInvalidoException(MSG_MINIMO_CLAVE);
+        }
+    }
+
+    public static void validarConfirmacion(String nueva, String confirmacion) {
+        if (!nueva.equals(confirmacion)) {
+            throw new DatoInvalidoException(MSG_NO_COINCIDEN);
+        }
+    }
+
+    public static String validarNombre(String texto) {
+        return validar(texto, NOMBRE, MSG_NOMBRE);
+    }
+
+    public static String validarApellido(String texto) {
+        return validar(texto, NOMBRE, MSG_APELLIDO);
+    }
+
+    public static String validarCedula(String texto) {
+        String ci = texto == null ? "" : texto.trim();
+        if (!CEDULA.matcher(ci).matches() || !digitoVerificadorCorrecto(ci)) {
+            throw new DatoInvalidoException(MSG_CEDULA);
+        }
+        return ci;
+    }
+
+    public static String validarCorreo(String texto) {
+        String correo = validar(texto, CORREO, MSG_CORREO);
+        if (correo.length() > 100) {
+            throw new DatoInvalidoException(MSG_CORREO);
+        }
+        return correo;
+    }
+
+    /** @return El teléfono, o cadena vacía si se dejó en blanco (es opcional). */
+    public static String validarTelefono(String texto) {
+        String tel = texto == null ? "" : texto.trim();
+        return tel.isEmpty() ? "" : validar(tel, TELEFONO, MSG_TELEFONO);
+    }
+
+    /** @return La calle, o cadena vacía si se dejó en blanco (es opcional). */
+    public static String validarCalle(String texto) {
+        String calle = texto == null ? "" : texto.trim();
+        if (!calle.isEmpty() && (calle.length() < 2 || calle.length() > 40)) {
+            throw new DatoInvalidoException(MSG_CALLE);
+        }
+        return calle;
+    }
+
+    /** @return El número de puerta, o cadena vacía si se dejó en blanco (es opcional). */
+    public static String validarNumero(String texto) {
+        String numero = texto == null ? "" : texto.trim();
+        if (numero.length() > 8) {
+            throw new DatoInvalidoException(MSG_NUMERO);
+        }
+        return numero;
+    }
+
+    /**
+     * Elige un valor de una lista numerada desde 1.
+     *
+     * @throws DatoInvalidoException Con el mensaje indicado si la opción no existe.
+     */
+    public static String elegirDeLista(String opcion, List<String> valores, String mensaje) {
+        try {
+            int n = Integer.parseInt(opcion == null ? "" : opcion.trim());
+            if (n >= 1 && n <= valores.size()) {
+                return valores.get(n - 1);
+            }
+        } catch (NumberFormatException ex) {
+            // se informa abajo
+        }
+        throw new DatoInvalidoException(mensaje);
+    }
+
+    /**
+     * Dígito verificador de la cédula uruguaya: los 7 dígitos (completando con 0 a la
+     * izquierda) se multiplican por 2, 9, 8, 7, 6, 3 y 4; el verificador es lo que le falta
+     * a la suma para llegar a la siguiente decena.
+     */
+    public static boolean digitoVerificadorCorrecto(String ci) {
+        String ocho = String.format("%8s", ci).replace(' ', '0');
+        int suma = 0;
+        for (int i = 0; i < 7; i++) {
+            suma += (ocho.charAt(i) - '0') * COEFICIENTES_CI[i];
+        }
+        return (10 - suma % 10) % 10 == ocho.charAt(7) - '0';
+    }
+
+    private static String validar(String texto, Pattern patron, String mensaje) {
+        String valor = texto == null ? "" : texto.trim();
+        if (!patron.matcher(valor).matches()) {
+            throw new DatoInvalidoException(mensaje);
+        }
+        return valor;
+    }
+
+    private static void validarDatosPersonales(Usuario u) {
+        u.setNombre(validarNombre(u.getNombre()));
+        u.setApellido(validarApellido(u.getApellido()));
+        u.setCorreo(validarCorreo(u.getCorreo()));
+        u.setTelefono(validarTelefono(u.getTelefono()));
+        u.setCalle(validarCalle(u.getCalle()));
+        u.setNumDomicilio(validarNumero(u.getNumDomicilio()));
+    }
+
+    private static void enviarContraseniaTemporal(String correo, String temporal, String motivo) {
+        ServicioCorreo.enviar(correo, "SECU - Contraseña temporal",
+                motivo + System.lineSeparator()
+                + "Tu contraseña temporal es: " + temporal + System.lineSeparator()
+                + "Al ingresar vas a tener que definir una contraseña nueva.");
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: Main.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\ui\Main.java" ) 
+ 
+// --- Archivo: Main.java --- 
+ 
+
+package utec.secu.ui;
+
+import utec.secu.modelo.Usuario;
+import utec.secu.servicio.UsuarioService;
+
+import java.util.Scanner;
+
+/**
+ * Punto de entrada de SECU. Solo coordina el ciclo de la aplicación: el inicio de sesión
+ * ({@link MenuInicio}) y, si el ingreso es correcto, el menú principal según el rol ({@link MenuPrincipal}).
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ */
+public class Main {
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        UsuarioService servicio = new UsuarioService();
+        MenuInicio inicio = new MenuInicio(sc, servicio);
+
+        System.out.println("==============================");
+        System.out.println("   SECU - Sistema de gestión   ");
+        System.out.println("==============================");
+
+        boolean seguirCorriendo = true;
+        while (seguirCorriendo) {
+            Usuario usuario = inicio.iniciarSesion();
+            if (usuario != null) {
+                new MenuPrincipal(sc, usuario, servicio).mostrar();
+            }
+            System.out.print("\n¿Volver a la pantalla de inicio de sesión? (s/n): ");
+            seguirCorriendo = sc.nextLine().trim().equalsIgnoreCase("s");
+        }
+        System.out.println("\nHasta luego.");
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: MenuBase.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\ui\MenuBase.java" ) 
+ 
+// --- Archivo: MenuBase.java --- 
+ 
+package utec.secu.ui;
+
+import utec.secu.modelo.Usuario;
+
+import java.util.Scanner;
+
+/**
+ * Base común de los menús de consola: guarda el Scanner y el usuario de la sesión,
+ * y tiene los métodos para leer datos y pedir confirmaciones.
+ * Cada submenú ({@link MenuUsuarios}, {@link MenuPostulaciones}, etc.) la extiende para no repetirlos.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 2.0
+ */
+public abstract class MenuBase {
+
+    /** Mensaje que se muestra cuando falla la base de datos; se le agrega el detalle del error. */
+    protected static final String MSG_ERROR_BASE = "No se pudo completar la operación con la base de datos: ";
+
+    protected final Scanner sc;
+    protected final Usuario sesion;
+
+    protected MenuBase(Scanner sc, Usuario sesion) {
+        this.sc = sc;
+        this.sesion = sesion;
+    }
+
+    /** Muestra el mensaje y devuelve lo que escribió el usuario. */
+    protected String leer(String mensaje) {
+        System.out.print(mensaje);
+        return sc.nextLine();
+    }
+
+    /** Pregunta (s/n) y devuelve {@code true} solo si la respuesta es "s". */
+    protected boolean confirmar(String pregunta) {
+        return leer(pregunta).trim().equalsIgnoreCase("s");
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: MenuInicio.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\ui\MenuInicio.java" ) 
+ 
+// --- Archivo: MenuInicio.java --- 
+ 
+package utec.secu.ui;
+
+import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.OperacionNoPermitidaException;
+import utec.secu.modelo.Usuario;
+import utec.secu.servicio.UsuarioService;
+
+import java.sql.SQLException;
+import java.util.Scanner;
+
+/**
+ * Menú de inicio (CU01): ingresar, recuperar la contraseña y, si se ingresa con una
+ * contraseña temporal, definir una nueva antes de continuar.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class MenuInicio extends MenuBase {
+
+    private static final String MSG_SIN_BASE = "No se pudo conectar con la base de datos. ¿Está Docker corriendo?";
+
+    private final UsuarioService servicio;
+
+    public MenuInicio(Scanner sc, UsuarioService servicio) {
+        super(sc, null);   // todavía no hay sesión
+        this.servicio = servicio;
+    }
+
+    /**
+     * Muestra el menú de inicio hasta que el usuario intenta ingresar.
+     * "Olvidé mi contraseña" vuelve a este mismo menú al terminar.
+     *
+     * @return El usuario que ingresó, o {@code null} si el ingreso falló.
+     */
+    public Usuario iniciarSesion() {
+        while (true) {
+            System.out.println("\n--- Iniciar sesión ---");
+            System.out.println("1. Ingresar");
+            System.out.println("2. Olvidé mi contraseña");
+            switch (leer("Elegí una opción: ").trim()) {
+                case "1": return ingresar();
+                case "2": recuperarContrasenia(); break;
+                default: System.out.println("Opción inválida.");
+            }
+        }
+    }
+
+    private Usuario ingresar() {
+        String correo = leer("Correo: ");
+        String contrasenia = leer("Contraseña: ");
+        try {
+            Usuario usuario = servicio.autenticar(correo, contrasenia);
+            if (usuario == null) {
+                System.out.println("Credenciales inválidas o usuario inactivo.");
+                return null;
+            }
+            if (usuario.isRequiereCambioClave()) {
+                forzarCambioClave(usuario);
+            }
+            return usuario;
+        } catch (DatoInvalidoException ex) {
+            System.out.println(ex.getMessage());
+        } catch (SQLException ex) {
+            System.out.println(MSG_SIN_BASE);
+        }
+        return null;
+    }
+
+    /** Si el correo es de un usuario activo, su contraseña se reemplaza por una temporal que llega al correo. */
+    private void recuperarContrasenia() {
+        String correo = leer("Correo electrónico: ");
+        try {
+            servicio.recuperarContrasenia(correo);
+            System.out.println(UsuarioService.MSG_RECUPERACION);
+        } catch (OperacionNoPermitidaException ex) {
+            System.out.println(ex.getMessage());
+        } catch (SQLException ex) {
+            System.out.println(MSG_SIN_BASE);
+        }
+    }
+
+    /** Cambio obligatorio tras ingresar con una contraseña temporal: se repite hasta que sea válida. */
+    private void forzarCambioClave(Usuario usuario) {
+        System.out.println("\nIngresaste con una contraseña temporal. Debés definir una contraseña nueva para continuar.");
+        while (true) {
+            try {
+                servicio.cambiarContrasenia(usuario, pedirNuevaContraseniaConfirmada());
+                usuario.setRequiereCambioClave(false);
+                System.out.println("¡Contraseña actualizada con éxito!");
+                return;
+            } catch (AccesoDenegadoException | DatoInvalidoException ex) {
+                System.out.println(ex.getMessage());
+            } catch (SQLException ex) {
+                System.out.println("Error al actualizar la contraseña: " + ex.getMessage());
+            }
+        }
+    }
+
+    /** Pide la nueva contraseña y su confirmación, validando cada una apenas se ingresa. */
+    private String pedirNuevaContraseniaConfirmada() {
+        while (true) {
+            String nueva = leer("Nueva contraseña (mínimo 6 caracteres): ");
+            try {
+                UsuarioService.validarNuevaContrasenia(nueva);
+                UsuarioService.validarConfirmacion(nueva, leer("Confirmar contraseña: "));
+                return nueva;
+            } catch (DatoInvalidoException ex) {
+                System.out.println(ex.getMessage());
+            }
+        }
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: MenuPostulaciones.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\ui\MenuPostulaciones.java" ) 
+ 
+// --- Archivo: MenuPostulaciones.java --- 
+ 
+package utec.secu.ui;
+
+import utec.secu.dao.PostulacionDAO.Filtro;
+import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.OperacionNoPermitidaException;
+import utec.secu.modelo.EstadoPostulacion;
+import utec.secu.modelo.Postulacion;
+import utec.secu.modelo.Usuario;
+import utec.secu.servicio.PostulacionService;
+
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Scanner;
+
+/**
+ * Menú de consola de CU07: Gestión y revisión de postulaciones.
+ * <p>
+ * Solo lee datos y muestra resultados; las reglas de negocio están en
+ * {@link PostulacionService} y el control de acceso en el Proxy.
+ * Las opciones 5, 6 y 7 corresponden a CU06, CU11 y CU12.
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class MenuPostulaciones extends MenuBase {
+
+    private static final DateTimeFormatter FORMATO_FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    private final PostulacionService servicio;
+
+    public MenuPostulaciones(Scanner sc, Usuario sesion) {
+        super(sc, sesion);
+        this.servicio = new PostulacionService();
+    }
+
+    /** Muestra el submenú hasta que el usuario elige Volver. */
+    public void mostrar() {
+        boolean enSubmenu = true;
+        while (enSubmenu) {
+            System.out.println("\n--- Gestión y revisión de postulaciones ---");
+            System.out.println("1. Listar / buscar postulaciones");
+            System.out.println("2. Ver detalle de una postulación");
+            System.out.println("3. Modificar datos de una postulación");
+            System.out.println("4. Cambiar estado de una postulación");
+            System.out.println("5. Documentos adjuntos");
+            System.out.println("6. Registrar orden final CES");
+            System.out.println("7. Vista consolidada y reportes");
+            System.out.println("8. Volver");
+            System.out.print("Elegí una opción: ");
+
+            String opcion = sc.nextLine().trim();
+
+            // Si una opción falla, se muestra el mensaje y se vuelve a este menú
+            try {
+                switch (opcion) {
+                    case "1": menuBuscar(); break;
+                    case "2": verDetalle(); break;
+                    case "3": modificar(); break;
+                    case "4": cambiarEstado(); break;
+                    case "5":
+                    case "6":
+                    case "7": System.out.println("Módulo en desarrollo."); break;
+                    case "8": enSubmenu = false; break;
+                    default: System.out.println("Opción inválida.");
+                }
+            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException ex) {
+                System.out.println(ex.getMessage());
+            } catch (SQLException ex) {
+                System.out.println(MSG_ERROR_BASE + ex.getMessage());
+            }
+        }
+    }
+
+    // =========================================================================
+    // 1. LISTAR / BUSCAR
+    // =========================================================================
+
+    private void menuBuscar() {
+        boolean enSubmenu = true;
+        while (enSubmenu) {
+            System.out.println("\n--- Buscar postulaciones ---");
+            System.out.println("1. Convocatoria");
+            System.out.println("2. Postulante");
+            System.out.println("3. Correo electrónico");
+            System.out.println("4. Documento de identidad");
+            System.out.println("5. Tutor");
+            System.out.println("6. Grupo de investigación");
+            System.out.println("7. Estado");
+            System.out.println("8. Rango de fechas");
+            System.out.println("9. Mostrar todas");
+            System.out.println("10. Volver");
+            System.out.print("Elegí una opción: ");
+
+            String opcion = sc.nextLine().trim();
+
+            // Si una búsqueda falla, se muestra el mensaje y se vuelve a este menú
+            try {
+                switch (opcion) {
+                    case "1": buscarPorTexto(Filtro.CONVOCATORIA, "Convocatoria"); break;
+                    case "2": buscarPorTexto(Filtro.POSTULANTE, "Postulante"); break;
+                    case "3": buscarPorTexto(Filtro.CORREO, "Correo electrónico"); break;
+                    case "4": buscarPorTexto(Filtro.DOCUMENTO, "Documento de identidad"); break;
+                    case "5": buscarPorTexto(Filtro.TUTOR, "Tutor"); break;
+                    case "6": buscarPorTexto(Filtro.GRUPO, "Grupo de investigación"); break;
+                    case "7": buscarPorEstado(); break;
+                    case "8": buscarPorRango(); break;
+                    case "9": imprimirListado(servicio.listarTodas(sesion)); break;
+                    case "10": enSubmenu = false; break;
+                    default: System.out.println("Opción inválida.");
+                }
+            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException ex) {
+                System.out.println(ex.getMessage());
+            } catch (SQLException ex) {
+                System.out.println(MSG_ERROR_BASE + ex.getMessage());
+            }
+        }
+    }
+
+    private void buscarPorTexto(Filtro filtro, String etiqueta) throws SQLException {
+        System.out.print(etiqueta + ": ");
+        String valor = sc.nextLine();
+        imprimirListado(servicio.buscar(sesion, filtro, valor));
+    }
+
+    private void buscarPorEstado() throws SQLException {
+        EstadoPostulacion[] estados = EstadoPostulacion.values();
+        while (true) {
+            System.out.println("Estado:");
+            for (int i = 0; i < estados.length; i++) {
+                System.out.println((i + 1) + ") " + estados[i].getEtiqueta());
+            }
+            System.out.print("Elegí una opción: ");
+            int opcion = leerOpcion(estados.length);
+            if (opcion > 0) {
+                imprimirListado(servicio.buscarPorEstado(sesion, estados[opcion - 1]));
+                return;
+            }
+            System.out.println("Opción inválida.");
+        }
+    }
+
+    private void buscarPorRango() throws SQLException {
+        while (true) {
+            LocalDate inicio = pedirFecha("Fecha de inicio (dd/mm/aaaa): ");
+            LocalDate fin = pedirFecha("Fecha de fin (dd/mm/aaaa): ");
+            try {
+                PostulacionService.validarRango(inicio, fin);
+            } catch (DatoInvalidoException ex) {
+                System.out.println(ex.getMessage());
+                continue;
+            }
+            imprimirListado(servicio.buscarPorRango(sesion, inicio, fin));
+            return;
+        }
+    }
+
+    private void imprimirListado(List<Postulacion> lista) {
+        if (lista.isEmpty()) {
+            System.out.println("No se encontraron postulaciones.");
+            return;
+        }
+        System.out.printf("%n%-4s %-24s %-42s %-14s %s%n", "ID", "Postulante", "Proyecto", "Estado", "Fecha de solicitud");
+        System.out.println("-".repeat(105));
+        for (Postulacion p : lista) {
+            System.out.printf("%-4d %-24s %-42s %-14s %s%n",
+                    p.getIdPostulacion(),
+                    recortar(p.getNombreCompletoPostulante(), 24),
+                    recortar(p.getNomProyecto(), 42),
+                    p.getEstado().getEtiqueta(),
+                    p.getFecSolicitud() == null ? "" : p.getFecSolicitud().format(FORMATO_FECHA_HORA));
+        }
+    }
+
+    // =========================================================================
+    // 2. VER DETALLE
+    // =========================================================================
+
+    private void verDetalle() throws SQLException {
+        Postulacion p = servicio.obtenerDetalle(sesion, pedirId());
+        System.out.println("\n--- Postulación " + p.getIdPostulacion() + " ---");
+        System.out.println("Postulante:         " + p.getNombreCompletoPostulante() + " ("
+                + p.getTipoDocumento() + " " + p.getDocumentoPostulante() + ") - " + p.getCorreoPostulante());
+        System.out.println("Convocatoria:       " + p.getConvocatoria());
+        System.out.println("Proyecto:           " + p.getNomProyecto());
+        System.out.println("Línea:              " + p.getLinInvestigacion());
+        System.out.println("Grupo:              " + p.getGruInvestigacion()
+                + (p.getOtrGruInvestigacion() == null ? "" : " / " + p.getOtrGruInvestigacion()));
+        System.out.println("Departamento:       " + p.getDeptAcademico());
+        System.out.println("Sede:               " + p.getSede());
+        System.out.println("Meses solicitados:  " + p.getCanMeses());
+        System.out.println("Fecha de solicitud: " + p.getFecSolicitud().format(FORMATO_FECHA_HORA));
+        System.out.println("Estado:             " + p.getEstado().getEtiqueta());
+        System.out.println("Tutor principal:    " + (p.getTutorPrincipal() == null ? "(sin asignar)"
+                : p.getTutorPrincipal() + " (" + p.getCorreoTutorPrincipal() + ")"));
+        System.out.println("Co-tutor:           " + (p.getCoTutor() == null ? "(sin asignar)" : p.getCoTutor()));
+        imprimirLista("Documentos adjuntos:", p.getDocumentos());
+        imprimirLista("Evaluadores:", p.getEvaluadores());
+    }
+
+    private void imprimirLista(String titulo, List<String> elementos) {
+        System.out.println(titulo);
+        if (elementos.isEmpty()) {
+            System.out.println("  (ninguno)");
+        }
+        for (String e : elementos) {
+            System.out.println("  - " + e);
+        }
+    }
+
+    // =========================================================================
+    // 3. MODIFICAR DATOS
+    // =========================================================================
+
+    private void modificar() throws SQLException {
+        Postulacion p = servicio.obtenerParaModificar(sesion, pedirId());
+        System.out.println("\n--- Modificar postulación " + p.getIdPostulacion() + " ---");
+        System.out.println("(Presioná Enter para conservar el valor actual)");
+
+        Map<Integer, String> departamentos = servicio.listarDepartamentos(sesion);
+        p.setIdDeptAcademico(elegirDeCatalogo("Departamento académico", departamentos, p.getIdDeptAcademico()));
+        Map<Integer, String> sedes = servicio.listarSedes(sesion);
+        p.setIdSede(elegirDeCatalogo("Sede", sedes, p.getIdSede()));
+        p.setNomProyecto(pedirTexto("Nombre del proyecto", p.getNomProyecto(), 150));
+        p.setLinInvestigacion(pedirTexto("Línea de investigación", p.getLinInvestigacion(), 100));
+        p.setGruInvestigacion(pedirTexto("Grupo de investigación", p.getGruInvestigacion(), 100));
+        p.setCanMeses(pedirMeses(p.getCanMeses()));
+        Long idTutorNuevo = pedirTutorPrincipal(p);
+
+        if (!confirmar("¿Confirmás los cambios? (s/n): ")) {
+            System.out.println("Cambios descartados.");
+            return;
+        }
+        servicio.guardarCambios(sesion, p, idTutorNuevo);
+        System.out.println("Postulación modificada correctamente.");
+    }
+
+    private int elegirDeCatalogo(String campo, Map<Integer, String> catalogo, int idActual) {
+        List<Integer> ids = new ArrayList<>(catalogo.keySet());
+        while (true) {
+            for (int i = 0; i < ids.size(); i++) {
+                System.out.println((i + 1) + ") " + catalogo.get(ids.get(i)));
+            }
+            System.out.print(campo + " [" + catalogo.get(idActual) + "]: ");
+            String entrada = sc.nextLine().trim();
+            if (entrada.isEmpty()) {
+                return idActual;
+            }
+            int opcion = convertirOpcion(entrada, ids.size());
+            if (opcion > 0) {
+                return ids.get(opcion - 1);
+            }
+            System.out.println("Opción inválida.");
+        }
+    }
+
+    private String pedirTexto(String campo, String actual, int maximo) {
+        while (true) {
+            System.out.print(campo + " [" + actual + "]: ");
+            String entrada = sc.nextLine();
+            if (entrada.trim().isEmpty()) {
+                return actual;
+            }
+            try {
+                return PostulacionService.validarTexto(campo, entrada, maximo);
+            } catch (DatoInvalidoException ex) {
+                System.out.println(ex.getMessage());
+            }
+        }
+    }
+
+    private int pedirMeses(int actual) {
+        while (true) {
+            System.out.print("Cantidad de meses [" + actual + "]: ");
+            String entrada = sc.nextLine();
+            if (entrada.trim().isEmpty()) {
+                return actual;
+            }
+            try {
+                return PostulacionService.validarMeses(entrada);
+            } catch (DatoInvalidoException ex) {
+                System.out.println(ex.getMessage());
+            }
+        }
+    }
+
+    private Long pedirTutorPrincipal(Postulacion p) throws SQLException {
+        String actual = p.getCorreoTutorPrincipal() == null ? "sin asignar" : p.getCorreoTutorPrincipal();
+        while (true) {
+            System.out.print("Correo del tutor principal [" + actual + "]: ");
+            String entrada = sc.nextLine().trim();
+            if (entrada.isEmpty() || entrada.equalsIgnoreCase(p.getCorreoTutorPrincipal())) {
+                return null;
+            }
+            try {
+                return servicio.resolverTutorPrincipal(sesion, p, entrada);
+            } catch (DatoInvalidoException ex) {
+                System.out.println(ex.getMessage());
+            }
+        }
+    }
+
+    // =========================================================================
+    // 4. CAMBIAR ESTADO
+    // =========================================================================
+
+    private void cambiarEstado() throws SQLException {
+        Postulacion p = servicio.obtenerParaCambiarEstado(sesion, pedirId());
+        List<EstadoPostulacion> opciones = p.getEstado().transicionesManuales();
+        System.out.println("Estado actual: " + p.getEstado().getEtiqueta());
+
+        EstadoPostulacion nuevo = null;
+        while (nuevo == null) {
+            for (int i = 0; i < opciones.size(); i++) {
+                System.out.println((i + 1) + ") " + opciones.get(i).getEtiqueta());
+            }
+            System.out.print("Elegí una opción (Enter para volver): ");
+            String entrada = sc.nextLine().trim();
+            if (entrada.isEmpty()) {
+                return;
+            }
+            int opcion = convertirOpcion(entrada, opciones.size());
+            if (opcion > 0) {
+                nuevo = opciones.get(opcion - 1);
+            } else {
+                System.out.println("Opción inválida.");
+            }
+        }
+
+        if (!confirmar("¿Confirmás el cambio de estado? (s/n): ")) {
+            System.out.println("Cambios descartados.");
+            return;
+        }
+        servicio.cambiarEstado(sesion, p.getIdPostulacion(), nuevo);
+        System.out.println("Estado actualizado a " + nuevo.getEtiqueta() + ".");
+    }
+
+    // =========================================================================
+    // AUXILIARES DE CONSOLA
+    // =========================================================================
+
+    private long pedirId() {
+        System.out.print("Identificador de la postulación: ");
+        return PostulacionService.parsearId(sc.nextLine());
+    }
+
+    private LocalDate pedirFecha(String mensaje) {
+        while (true) {
+            System.out.print(mensaje);
+            try {
+                return PostulacionService.parsearFecha(sc.nextLine());
+            } catch (DatoInvalidoException ex) {
+                System.out.println(ex.getMessage());
+            }
+        }
+    }
+
+    private int leerOpcion(int maximo) {
+        return convertirOpcion(sc.nextLine().trim(), maximo);
+    }
+
+    /** @return La opción elegida entre 1 y {@code maximo}, o 0 si no es válida. */
+    private static int convertirOpcion(String entrada, int maximo) {
+        try {
+            int opcion = Integer.parseInt(entrada);
+            return opcion >= 1 && opcion <= maximo ? opcion : 0;
+        } catch (NumberFormatException ex) {
+            return 0;
+        }
+    }
+
+    private static String recortar(String texto, int maximo) {
+        return texto.length() <= maximo ? texto : texto.substring(0, maximo - 3) + "...";
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: MenuPrincipal.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\ui\MenuPrincipal.java" ) 
+ 
+// --- Archivo: MenuPrincipal.java --- 
+ 
+package utec.secu.ui;
+
+import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.modelo.Usuario;
+import utec.secu.servicio.UsuarioService;
+
+import java.sql.SQLException;
+import java.util.Scanner;
+
+/**
+ * Menú principal: muestra las opciones según el rol del usuario en sesión y abre el
+ * menú de cada módulo. También permite cambiar la propia contraseña y cerrar sesión.
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 1.0
+ */
+public class MenuPrincipal extends MenuBase {
+
+    private final UsuarioService servicio;
+
+    public MenuPrincipal(Scanner sc, Usuario sesion, UsuarioService servicio) {
+        super(sc, sesion);
+        this.servicio = servicio;
+    }
+
+    /** Muestra el menú hasta que el usuario cierra sesión. */
+    public void mostrar() {
+        boolean sesionActiva = true;
+        while (sesionActiva) {
+            System.out.println("\n--- Menú principal ---");
+            System.out.println("Bienvenido/a, " + sesion.getNombre() + " " + sesion.getApellido()
+                    + " (" + sesion.getRol() + ")");
+            sesionActiva = "Administrador".equalsIgnoreCase(sesion.getRol())
+                    ? opcionesAdministrador() : opcionesEvaluador();
+        }
+    }
+
+    /** @return {@code false} si el usuario eligió cerrar sesión. */
+    private boolean opcionesAdministrador() {
+        System.out.println("1. Gestión de usuarios");
+        System.out.println("2. Gestión y revisión de postulaciones");
+        System.out.println("3. Asignación de evaluadores (próximamente)");
+        System.out.println("4. Cambiar mi contraseña");
+        System.out.println("5. Cerrar sesión");
+        switch (leer("Elegí una opción: ").trim()) {
+            case "1": new MenuUsuarios(sc, sesion, servicio).mostrar(); break;
+            case "2": new MenuPostulaciones(sc, sesion).mostrar(); break;
+            case "3": System.out.println("Módulo en desarrollo."); break;
+            case "4": cambiarMiContrasenia(); break;
+            case "5": return false;
+            default: System.out.println("Opción inválida.");
+        }
+        return true;
+    }
+
+    /** @return {@code false} si el usuario eligió cerrar sesión. */
+    private boolean opcionesEvaluador() {
+        System.out.println("1. Mis evaluaciones (próximamente)");
+        System.out.println("2. Cambiar mi contraseña");
+        System.out.println("3. Cerrar sesión");
+        switch (leer("Elegí una opción: ").trim()) {
+            case "1": System.out.println("Módulo en desarrollo."); break;
+            case "2": cambiarMiContrasenia(); break;
+            case "3": return false;
+            default: System.out.println("Opción inválida.");
+        }
+        return true;
+    }
+
+    /** Ante cualquier error, informa y vuelve al menú sin cambios. */
+    private void cambiarMiContrasenia() {
+        System.out.println("\n--- Cambiar mi contraseña ---");
+        try {
+            if (!servicio.verificarContraseniaActual(sesion, leer("Contraseña actual: "))) {
+                System.out.println("La contraseña actual no es correcta.");
+                return;
+            }
+            String nueva = leer("Nueva contraseña (mínimo 6 caracteres): ");
+            UsuarioService.validarNuevaContrasenia(nueva);
+            UsuarioService.validarConfirmacion(nueva, leer("Confirmar contraseña: "));
+            servicio.cambiarContrasenia(sesion, nueva);
+            System.out.println("¡Contraseña actualizada con éxito!");
+        } catch (AccesoDenegadoException | DatoInvalidoException ex) {
+            System.out.println(ex.getMessage());
+        } catch (SQLException ex) {
+            System.out.println(MSG_ERROR_BASE + ex.getMessage());
+        }
+    }
+}
+
+C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu>(echo.   & echo // --- Archivo: MenuUsuarios.java ---   & echo.   & type "C:\Users\jpedreira\IdeaProjects\secu-anglo-deploy\src\main\java\utec\secu\ui\MenuUsuarios.java" ) 
+ 
+// --- Archivo: MenuUsuarios.java --- 
+ 
+package utec.secu.ui;
+
+import utec.secu.excepciones.AccesoDenegadoException;
+import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.OperacionNoPermitidaException;
+import utec.secu.modelo.Usuario;
+import utec.secu.servicio.UsuarioService;
+
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Scanner;
+
+/**
+ * Menú de consola de CU03: Gestión de usuarios.
+ * <p>
+ * Pide cada dato con {@link #pedirDato(String, String, String)}, que lo valida apenas se
+ * ingresa y lo vuelve a pedir si es inválido. Las reglas están en {@link UsuarioService};
+ * este menú solo lee y muestra.
+ * </p>
+ *
+ * @author Grupo 10 - ANGLO Deploy
+ * @version 2.0
+ */
+public class MenuUsuarios extends MenuBase {
+
+    private static final String LISTA_NACIONALIDADES =
+            "Nacionalidad: 1) Uruguaya 2) Argentina 3) Brasileña 4) Chilena 5) Paraguaya";
+    private static final String LISTA_ROLES = "Rol: 1) Administrador 2) Evaluador externo";
+    private static final String LISTA_ESTADOS = "Estado: 1) Activo 2) Inactivo";
+
+    private final UsuarioService servicio;
+
+    /** Cédula del usuario que se está modificando, o null en un alta (para no compararlo consigo mismo). */
+    private String ciEnEdicion;
+
+    public MenuUsuarios(Scanner sc, Usuario sesion, UsuarioService servicio) {
+        super(sc, sesion);
+        this.servicio = servicio;
+    }
+
+    /** Muestra el submenú hasta que el usuario elige Volver. */
+    public void mostrar() {
+        boolean enSubmenu = true;
+        while (enSubmenu) {
+            System.out.println("\n--- Gestión de usuarios ---");
+            System.out.println("1. Listar usuarios");
+            System.out.println("2. Crear usuario");
+            System.out.println("3. Modificar usuario");
+            System.out.println("4. Restablecer contraseña de un usuario");
+            System.out.println("5. Dar de baja usuario");
+            System.out.println("6. Reactivar usuario");
+            System.out.println("7. Volver");
+            String opcion = leer("Elegí una opción: ").trim();
+
+            // Si una opción falla, se muestra el mensaje y se vuelve a este menú
+            try {
+                switch (opcion) {
+                    case "1": listar(); break;
+                    case "2": crear(); break;
+                    case "3": modificar(); break;
+                    case "4": restablecer(); break;
+                    case "5": darDeBaja(); break;
+                    case "6": reactivar(); break;
+                    case "7": enSubmenu = false; break;
+                    default: System.out.println("Opción inválida.");
+                }
+            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException ex) {
+                System.out.println(ex.getMessage());
+            } catch (SQLException ex) {
+                System.out.println(MSG_ERROR_BASE + ex.getMessage());
+            }
+        }
+    }
+
+    private void listar() throws SQLException {
+        List<Usuario> usuarios = servicio.listarTodosLosUsuarios(sesion);
+        if (usuarios.isEmpty()) {
+            System.out.println("No hay usuarios registrados.");
+            return;
+        }
+        System.out.printf("%n%-10s %-26s %-32s %-18s %s%n", "Cédula", "Nombre", "Correo", "Rol", "Estado");
+        System.out.println("-".repeat(96));
+        for (Usuario u : usuarios) {
+            System.out.printf("%-10s %-26s %-32s %-18s %s%n", u.getCi(), u.getNombre() + " " + u.getApellido(),
+                    u.getCorreo(), u.getRol(), u.getEstado());
+        }
+    }
+
+    private void crear() throws SQLException {
+        System.out.println("\n--- Nuevo usuario ---");
+        ciEnEdicion = null;
+        String nombre = pedirDato("Nombre: ", "nombre", null);
+        String apellido = pedirDato("Apellido: ", "apellido", null);
+        String ci = pedirDato("Cédula: ", "cedula", null);
+        String correo = pedirDato("Correo: ", "correo", null);
+        String telefono = pedirDato("Teléfono (opcional): ", "telefono", null);
+        System.out.println(LISTA_NACIONALIDADES);
+        String nacionalidad = pedirDato("Elegí una opción: ", "nacionalidad", null);
+        String calle = pedirDato("Calle (opcional): ", "calle", null);
+        String numero = pedirDato("Número (opcional): ", "numero", null);
+        System.out.println(LISTA_ROLES);
+        String rol = pedirDato("Elegí una opción: ", "rol", null);
+        System.out.println(LISTA_ESTADOS);
+        String estado = pedirDato("Elegí una opción: ", "estado", null);
+
+        Usuario nuevo = new Usuario(ci, correo, nombre, apellido, rol, estado, true,
+                nacionalidad, calle, numero, telefono);
+        boolean seEnvioContrasenia = servicio.crearUsuario(sesion, nuevo);
+        if (seEnvioContrasenia) {
+            System.out.println("Usuario creado correctamente. Se envió la contraseña temporal al correo registrado.");
+        } else {
+            System.out.println("Usuario creado correctamente.");
+        }
+    }
+
+    private void modificar() throws SQLException {
+        listar();
+        Usuario actual = servicio.obtenerUsuario(sesion, leer("\nCédula: "));
+        ciEnEdicion = actual.getCi();
+        System.out.println("(Presioná Enter para conservar el valor actual)");
+
+        String nombre = pedirDato("Nombre [" + actual.getNombre() + "]: ", "nombre", actual.getNombre());
+        String apellido = pedirDato("Apellido [" + actual.getApellido() + "]: ", "apellido", actual.getApellido());
+        String correo = pedirDato("Correo [" + actual.getCorreo() + "]: ", "correo", actual.getCorreo());
+        String telefono = pedirDato("Teléfono [" + textoOVacio(actual.getTelefono()) + "]: ",
+                "telefono", actual.getTelefono());
+        System.out.println(LISTA_NACIONALIDADES);
+        String nacionalidad = pedirDato("Nacionalidad [" + actual.getNacionalidad() + "]: ",
+                "nacionalidad", actual.getNacionalidad());
+        String calle = pedirDato("Calle [" + textoOVacio(actual.getCalle()) + "]: ", "calle", actual.getCalle());
+        String numero = pedirDato("Número [" + textoOVacio(actual.getNumDomicilio()) + "]: ",
+                "numero", actual.getNumDomicilio());
+        System.out.println(LISTA_ROLES);
+        String rol = pedirDato("Rol [" + actual.getRol() + "]: ", "rol", actual.getRol());
+
+        if (!confirmar("¿Confirmás los cambios? (s/n): ")) {
+            System.out.println("Cambios descartados.");
+            return;
+        }
+        Usuario datos = new Usuario(actual.getCi(), correo, nombre, apellido, rol, actual.getEstado(),
+                actual.isRequiereCambioClave(), nacionalidad, calle, numero, telefono);
+        servicio.modificarUsuario(sesion, datos);
+        System.out.println("Usuario modificado correctamente.");
+    }
+
+    private void restablecer() throws SQLException {
+        listar();
+        Usuario u = servicio.obtenerUsuario(sesion, leer("\nCédula: "));
+        UsuarioService.verificarPuedeRestablecer(u);
+        servicio.restablecerContrasenia(sesion, u.getCi());
+        System.out.println("Contraseña restablecida. Se envió la contraseña temporal al correo registrado.");
+    }
+
+    private void darDeBaja() throws SQLException {
+        listar();
+        Usuario u = servicio.obtenerUsuario(sesion, leer("\nCédula: "));
+        UsuarioService.verificarPuedeDarDeBaja(u);
+        if (!confirmar("¿Confirmás la baja del usuario? (s/n): ")) {
+            System.out.println("Operación cancelada.");
+            return;
+        }
+        servicio.darDeBaja(sesion, u.getCi());
+        System.out.println("Usuario dado de baja correctamente.");
+    }
+
+    private void reactivar() throws SQLException {
+        listar();
+        Usuario u = servicio.obtenerUsuario(sesion, leer("\nCédula: "));
+        UsuarioService.verificarPuedeReactivar(u);
+        if (!confirmar("¿Confirmás la reactivación del usuario? (s/n): ")) {
+            System.out.println("Operación cancelada.");
+            return;
+        }
+        servicio.reactivar(sesion, u.getCi());
+        System.out.println("Usuario reactivado correctamente. Se envió la contraseña temporal al correo registrado.");
+    }
+
+    // =========================================================================
+    // PEDIR UN DATO HASTA QUE SEA VÁLIDO
+    // =========================================================================
+
+    /**
+     * Pide un dato y lo vuelve a pedir hasta que sea válido. Según el campo, usa la
+     * validación que corresponde; si el dato es inválido, muestra el mensaje del error
+     * (y, si el campo se elige de una lista, vuelve a mostrar la lista).
+     *
+     * @param mensaje Texto que se muestra al pedir el dato.
+     * @param campo   Qué dato es: "nombre", "apellido", "cedula", "correo", "telefono",
+     *                "calle", "numero", "nacionalidad", "rol" o "estado".
+     * @param actual  Valor actual al modificar (Enter lo conserva), o null en un alta.
+     * @return El dato válido.
+     */
+    private String pedirDato(String mensaje, String campo, String actual) throws SQLException {
+        while (true) {
+            String valor = leer(mensaje);
+            if (actual != null && valor.isBlank()) {
+                return actual;                  // al modificar, Enter conserva el valor actual
+            }
+            try {
+                switch (campo) {
+                    case "nombre":
+                        return UsuarioService.validarNombre(valor);
+                    case "apellido":
+                        return UsuarioService.validarApellido(valor);
+                    case "cedula":
+                        String ci = UsuarioService.validarCedula(valor);
+                        servicio.verificarCedulaDisponible(sesion, ci);              // que no esté repetida
+                        return ci;
+                    case "correo":
+                        String correo = UsuarioService.validarCorreo(valor);
+                        servicio.verificarCorreoDisponible(sesion, correo, ciEnEdicion); // que no esté repetido
+                        return correo;
+                    case "telefono":
+                        return UsuarioService.validarTelefono(valor);
+                    case "calle":
+                        return UsuarioService.validarCalle(valor);
+                    case "numero":
+                        return UsuarioService.validarNumero(valor);
+                    case "nacionalidad":
+                        return UsuarioService.elegirDeLista(valor, UsuarioService.NACIONALIDADES,
+                                UsuarioService.MSG_NACIONALIDAD);
+                    case "rol":
+                        return UsuarioService.elegirDeLista(valor, UsuarioService.ROLES, UsuarioService.MSG_ROL);
+                    case "estado":
+                        return UsuarioService.elegirDeLista(valor, UsuarioService.ESTADOS, UsuarioService.MSG_ESTADO);
+                    default:
+                        // Si se escribe mal el nombre del campo, el programa avisa enseguida al probarlo
+                        throw new IllegalArgumentException("Campo desconocido: " + campo);
+                }
+            } catch (DatoInvalidoException ex) {
+                System.out.println(ex.getMessage());
+                String lista = listaDelCampo(campo);
+                if (lista != null) {
+                    System.out.println(lista);  // si se eligió mal de una lista, se vuelve a mostrar
+                }
+            }
+        }
+    }
+
+    /** @return La lista de opciones del campo, o null si el campo no se elige de una lista. */
+    private static String listaDelCampo(String campo) {
+        switch (campo) {
+            case "nacionalidad": return LISTA_NACIONALIDADES;
+            case "rol":          return LISTA_ROLES;
+            case "estado":       return LISTA_ESTADOS;
+            default:             return null;
+        }
+    }
+
+    /** Muestra un dato que puede no existir (teléfono, calle) sin escribir "null". */
+    private static String textoOVacio(String texto) {
+        return texto == null ? "" : texto;
+    }
+}
