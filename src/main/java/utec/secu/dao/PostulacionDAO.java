@@ -2,6 +2,7 @@ package utec.secu.dao;
 
 import utec.secu.conexion.ConexionBD;
 import utec.secu.modelo.EstadoPostulacion;
+import utec.secu.modelo.FiltroPostulacion;
 import utec.secu.modelo.Postulacion;
 
 import java.sql.Connection;
@@ -29,29 +30,29 @@ import java.util.Map;
 public class PostulacionDAO {
 
     /**
-     * Filtros de búsqueda del submenú "Buscar postulaciones".
-     * Cada uno es una condición fija con un único parámetro; el valor que escribe el
-     * usuario va siempre como parámetro, nunca concatenado en el SQL.
+     * Condición SQL de cada filtro de búsqueda del submenú "Buscar postulaciones".
+     * Cada una tiene un único parámetro: el valor que escribe el usuario va siempre
+     * como parámetro, nunca concatenado en el SQL.
      */
-    public enum Filtro {
-        CONVOCATORIA("c.nom_convocatoria ILIKE ?", true),
-        POSTULANTE("(pt.nombre || ' ' || pt.apellido) ILIKE ?", true),
-        CORREO("pt.correo ILIKE ?", true),
-        DOCUMENTO("pt.documento = ?", false),
-        TUTOR("EXISTS (SELECT 1 FROM tuto_utec_postulacion tp "
-                + "JOIN tuto_utec t ON t.id_tuto_utec = tp.id_tuto_utec "
-                + "WHERE tp.id_postulacion = p.id_postulacion "
-                + "AND (t.nombre || ' ' || t.apellido) ILIKE ?)", true),
-        GRUPO("p.gru_investigacion ILIKE ?", true),
-        ESTADO("p.estado = ?", false);
-
-        private final String condicion;
-        private final boolean parcial;
-
-        Filtro(String condicion, boolean parcial) {
-            this.condicion = condicion;
-            this.parcial = parcial;
+    private static String condicion(FiltroPostulacion filtro) {
+        switch (filtro) {
+            case CONVOCATORIA: return "c.nom_convocatoria ILIKE ?";
+            case POSTULANTE:   return "(pt.nombre || ' ' || pt.apellido) ILIKE ?";
+            case CORREO:       return "pt.correo ILIKE ?";
+            case DOCUMENTO:    return "pt.documento = ?";
+            case TUTOR:        return "EXISTS (SELECT 1 FROM tuto_utec_postulacion tp "
+                    + "JOIN tuto_utec t ON t.id_tuto_utec = tp.id_tuto_utec "
+                    + "WHERE tp.id_postulacion = p.id_postulacion "
+                    + "AND (t.nombre || ' ' || t.apellido) ILIKE ?)";
+            case GRUPO:        return "p.gru_investigacion ILIKE ?";
+            case ESTADO:       return "p.estado = ?";
+            default:           throw new IllegalArgumentException("Filtro desconocido: " + filtro);
         }
+    }
+
+    /** @return {@code true} si el filtro busca parte del texto; documento y estado buscan el valor exacto. */
+    private static boolean esParcial(FiltroPostulacion filtro) {
+        return filtro != FiltroPostulacion.DOCUMENTO && filtro != FiltroPostulacion.ESTADO;
     }
 
     private static final String SELECT_LISTADO =
@@ -67,15 +68,15 @@ public class PostulacionDAO {
      * Busca postulaciones por uno de los filtros de texto o por estado.
      *
      * @param filtro Filtro a aplicar.
-     * @param valor  Valor buscado; para {@link Filtro#ESTADO}, el valor de la base.
+     * @param valor  Valor buscado; para {@link FiltroPostulacion#ESTADO}, el valor de la base.
      * @return Postulaciones que cumplen el filtro, por fecha de solicitud.
      * @throws SQLException Si ocurre un error en la consulta.
      */
-    public List<Postulacion> buscar(Filtro filtro, String valor) throws SQLException {
-        String sql = SELECT_LISTADO + "WHERE " + filtro.condicion + ORDEN_LISTADO;
+    public List<Postulacion> buscar(FiltroPostulacion filtro, String valor) throws SQLException {
+        String sql = SELECT_LISTADO + "WHERE " + condicion(filtro) + ORDEN_LISTADO;
         Connection con = ConexionBD.getInstancia().getConnection();
         try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, filtro.parcial ? "%" + valor + "%" : valor);
+            ps.setString(1, esParcial(filtro) ? "%" + valor + "%" : valor);
             return leerListado(ps);
         }
     }

@@ -1,10 +1,10 @@
 package utec.secu.ui;
 
-import utec.secu.dao.PostulacionDAO.Filtro;
 import utec.secu.excepciones.AccesoDenegadoException;
 import utec.secu.excepciones.DatoInvalidoException;
 import utec.secu.excepciones.OperacionNoPermitidaException;
 import utec.secu.modelo.EstadoPostulacion;
+import utec.secu.modelo.FiltroPostulacion;
 import utec.secu.modelo.Postulacion;
 import utec.secu.modelo.Usuario;
 import utec.secu.servicio.PostulacionService;
@@ -102,12 +102,12 @@ public class MenuPostulaciones extends MenuBase {
             // Si una búsqueda falla, se muestra el mensaje y se vuelve a este menú
             try {
                 switch (opcion) {
-                    case "1": buscarPorTexto(Filtro.CONVOCATORIA, "Convocatoria"); break;
-                    case "2": buscarPorTexto(Filtro.POSTULANTE, "Postulante"); break;
-                    case "3": buscarPorTexto(Filtro.CORREO, "Correo electrónico"); break;
-                    case "4": buscarPorTexto(Filtro.DOCUMENTO, "Documento de identidad"); break;
-                    case "5": buscarPorTexto(Filtro.TUTOR, "Tutor"); break;
-                    case "6": buscarPorTexto(Filtro.GRUPO, "Grupo de investigación"); break;
+                    case "1": buscarPorTexto(FiltroPostulacion.CONVOCATORIA, "Convocatoria"); break;
+                    case "2": buscarPorTexto(FiltroPostulacion.POSTULANTE, "Postulante"); break;
+                    case "3": buscarPorTexto(FiltroPostulacion.CORREO, "Correo electrónico"); break;
+                    case "4": buscarPorTexto(FiltroPostulacion.DOCUMENTO, "Documento de identidad"); break;
+                    case "5": buscarPorTexto(FiltroPostulacion.TUTOR, "Tutor"); break;
+                    case "6": buscarPorTexto(FiltroPostulacion.GRUPO, "Grupo de investigación"); break;
                     case "7": buscarPorEstado(); break;
                     case "8": buscarPorRango(); break;
                     case "9": imprimirListado(servicio.listarTodas(sesion)); break;
@@ -122,7 +122,7 @@ public class MenuPostulaciones extends MenuBase {
         }
     }
 
-    private void buscarPorTexto(Filtro filtro, String etiqueta) throws SQLException {
+    private void buscarPorTexto(FiltroPostulacion filtro, String etiqueta) throws SQLException {
         System.out.print(etiqueta + ": ");
         String valor = sc.nextLine();
         imprimirListado(servicio.buscar(sesion, filtro, valor));

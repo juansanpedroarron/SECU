@@ -1,9 +1,9 @@
 package utec.secu.servicio;
 
-import utec.secu.dao.PostulacionDAO.Filtro;
 import utec.secu.excepciones.DatoInvalidoException;
 import utec.secu.excepciones.OperacionNoPermitidaException;
 import utec.secu.modelo.EstadoPostulacion;
+import utec.secu.modelo.FiltroPostulacion;
 import utec.secu.modelo.Postulacion;
 import utec.secu.modelo.Usuario;
 import utec.secu.seguridad.PostulacionProxy;
@@ -54,7 +54,7 @@ public class PostulacionService {
      *
      * @throws DatoInvalidoException Si el valor está vacío.
      */
-    public List<Postulacion> buscar(Usuario sesion, Filtro filtro, String valor) throws SQLException {
+    public List<Postulacion> buscar(Usuario sesion, FiltroPostulacion filtro, String valor) throws SQLException {
         String texto = valor == null ? "" : valor.trim();
         if (texto.isEmpty()) {
             throw new DatoInvalidoException("Ingresá un valor para buscar.");
@@ -64,7 +64,7 @@ public class PostulacionService {
 
     /** Busca las postulaciones que están en un estado. */
     public List<Postulacion> buscarPorEstado(Usuario sesion, EstadoPostulacion estado) throws SQLException {
-        return proxy.buscar(sesion, Filtro.ESTADO, estado.getValorBD());
+        return proxy.buscar(sesion, FiltroPostulacion.ESTADO, estado.getValorBD());
     }
 
     /**

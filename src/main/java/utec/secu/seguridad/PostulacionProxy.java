@@ -2,6 +2,7 @@ package utec.secu.seguridad;
 
 import utec.secu.dao.PostulacionDAO;
 import utec.secu.modelo.EstadoPostulacion;
+import utec.secu.modelo.FiltroPostulacion;
 import utec.secu.modelo.Postulacion;
 import utec.secu.modelo.Usuario;
 
@@ -26,7 +27,7 @@ public class PostulacionProxy extends ProxyBase {
         this.postulacionDAO = new PostulacionDAO();
     }
 
-    public List<Postulacion> buscar(Usuario sesion, PostulacionDAO.Filtro filtro, String valor) throws SQLException {
+    public List<Postulacion> buscar(Usuario sesion, FiltroPostulacion filtro, String valor) throws SQLException {
         validarPermisoAdmin(sesion, "consultar postulaciones");
         return postulacionDAO.buscar(filtro, valor);
     }
