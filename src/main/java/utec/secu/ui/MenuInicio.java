@@ -2,11 +2,11 @@ package utec.secu.ui;
 
 import utec.secu.excepciones.AccesoDenegadoException;
 import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.ErrorDeDatosException;
 import utec.secu.excepciones.OperacionNoPermitidaException;
 import utec.secu.modelo.Usuario;
 import utec.secu.servicio.UsuarioService;
 
-import java.sql.SQLException;
 import java.util.Scanner;
 
 /**
@@ -61,7 +61,7 @@ public class MenuInicio extends MenuBase {
             return usuario;
         } catch (DatoInvalidoException ex) {
             System.out.println(ex.getMessage());
-        } catch (SQLException ex) {
+        } catch (ErrorDeDatosException ex) {
             System.out.println(MSG_SIN_BASE);
         }
         return null;
@@ -75,7 +75,7 @@ public class MenuInicio extends MenuBase {
             System.out.println(UsuarioService.MSG_RECUPERACION);
         } catch (OperacionNoPermitidaException ex) {
             System.out.println(ex.getMessage());
-        } catch (SQLException ex) {
+        } catch (ErrorDeDatosException ex) {
             System.out.println(MSG_SIN_BASE);
         }
     }
@@ -91,7 +91,7 @@ public class MenuInicio extends MenuBase {
                 return;
             } catch (AccesoDenegadoException | DatoInvalidoException ex) {
                 System.out.println(ex.getMessage());
-            } catch (SQLException ex) {
+            } catch (ErrorDeDatosException ex) {
                 System.out.println("Error al actualizar la contraseña: " + ex.getMessage());
             }
         }

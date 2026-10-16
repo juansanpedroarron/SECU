@@ -1,6 +1,7 @@
 package utec.secu.servicio;
 
 import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.ErrorDeDatosException;
 import utec.secu.excepciones.OperacionNoPermitidaException;
 import utec.secu.modelo.EstadoPostulacion;
 import utec.secu.modelo.FiltroPostulacion;
@@ -22,6 +23,10 @@ import java.util.Map;
  * Es el único punto de entrada del menú a las postulaciones. Aplica las reglas de
  * negocio (formato y orden de fechas, estados editables, transiciones permitidas,
  * datos válidos) antes de delegar en {@link PostulacionProxy}, que controla el acceso.
+ * </p>
+ * <p>
+ * Si falla la base de datos, cada método atrapa la {@code SQLException} del Proxy y lanza
+ * {@link ErrorDeDatosException}: la consola no depende de JDBC.
  * </p>
  *
  * @author Grupo 10 - ANGLO Deploy
@@ -54,17 +59,25 @@ public class PostulacionService {
      *
      * @throws DatoInvalidoException Si el valor está vacío.
      */
-    public List<Postulacion> buscar(Usuario sesion, FiltroPostulacion filtro, String valor) throws SQLException {
-        String texto = valor == null ? "" : valor.trim();
-        if (texto.isEmpty()) {
-            throw new DatoInvalidoException("Ingresá un valor para buscar.");
+    public List<Postulacion> buscar(Usuario sesion, FiltroPostulacion filtro, String valor) {
+        try {
+            String texto = valor == null ? "" : valor.trim();
+            if (texto.isEmpty()) {
+                throw new DatoInvalidoException("Ingresá un valor para buscar.");
+            }
+            return proxy.buscar(sesion, filtro, texto);
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
-        return proxy.buscar(sesion, filtro, texto);
     }
 
     /** Busca las postulaciones que están en un estado. */
-    public List<Postulacion> buscarPorEstado(Usuario sesion, EstadoPostulacion estado) throws SQLException {
-        return proxy.buscar(sesion, FiltroPostulacion.ESTADO, estado.getValorBD());
+    public List<Postulacion> buscarPorEstado(Usuario sesion, EstadoPostulacion estado) {
+        try {
+            return proxy.buscar(sesion, FiltroPostulacion.ESTADO, estado.getValorBD());
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
+        }
     }
 
     /**
@@ -72,13 +85,21 @@ public class PostulacionService {
      *
      * @throws DatoInvalidoException Si la fecha de inicio es posterior a la de fin.
      */
-    public List<Postulacion> buscarPorRango(Usuario sesion, LocalDate inicio, LocalDate fin) throws SQLException {
-        validarRango(inicio, fin);
-        return proxy.buscarPorRango(sesion, inicio, fin);
+    public List<Postulacion> buscarPorRango(Usuario sesion, LocalDate inicio, LocalDate fin) {
+        try {
+            validarRango(inicio, fin);
+            return proxy.buscarPorRango(sesion, inicio, fin);
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
+        }
     }
 
-    public List<Postulacion> listarTodas(Usuario sesion) throws SQLException {
-        return proxy.listarTodas(sesion);
+    public List<Postulacion> listarTodas(Usuario sesion) {
+        try {
+            return proxy.listarTodas(sesion);
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
+        }
     }
 
     /**
@@ -86,12 +107,16 @@ public class PostulacionService {
      *
      * @throws DatoInvalidoException Si no existe una postulación con ese identificador.
      */
-    public Postulacion obtenerDetalle(Usuario sesion, long id) throws SQLException {
-        Postulacion p = proxy.buscarPorId(sesion, id);
-        if (p == null) {
-            throw new DatoInvalidoException(MSG_NO_ENCONTRADA);
+    public Postulacion obtenerDetalle(Usuario sesion, long id) {
+        try {
+            Postulacion p = proxy.buscarPorId(sesion, id);
+            if (p == null) {
+                throw new DatoInvalidoException(MSG_NO_ENCONTRADA);
+            }
+            return p;
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
-        return p;
     }
 
     // =========================================================================
@@ -103,7 +128,7 @@ public class PostulacionService {
      *
      * @throws OperacionNoPermitidaException Si no está Registrada ni En revisión.
      */
-    public Postulacion obtenerParaModificar(Usuario sesion, long id) throws SQLException {
+    public Postulacion obtenerParaModificar(Usuario sesion, long id) {
         Postulacion p = obtenerDetalle(sesion, id);
         if (!p.getEstado().admiteModificarDatos()) {
             throw new OperacionNoPermitidaException(MSG_NO_MODIFICABLE);
@@ -111,12 +136,20 @@ public class PostulacionService {
         return p;
     }
 
-    public Map<Integer, String> listarDepartamentos(Usuario sesion) throws SQLException {
-        return proxy.listarDepartamentos(sesion);
+    public Map<Integer, String> listarDepartamentos(Usuario sesion) {
+        try {
+            return proxy.listarDepartamentos(sesion);
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
+        }
     }
 
-    public Map<Integer, String> listarSedes(Usuario sesion) throws SQLException {
-        return proxy.listarSedes(sesion);
+    public Map<Integer, String> listarSedes(Usuario sesion) {
+        try {
+            return proxy.listarSedes(sesion);
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
+        }
     }
 
     /**
@@ -125,9 +158,13 @@ public class PostulacionService {
      *
      * @throws OperacionNoPermitidaException Si la postulación dejó de ser modificable.
      */
-    public void guardarCambios(Usuario sesion, Postulacion p) throws SQLException {
-        if (!proxy.actualizarDatos(sesion, p)) {
-            throw new OperacionNoPermitidaException(MSG_NO_MODIFICABLE);
+    public void guardarCambios(Usuario sesion, Postulacion p) {
+        try {
+            if (!proxy.actualizarDatos(sesion, p)) {
+                throw new OperacionNoPermitidaException(MSG_NO_MODIFICABLE);
+            }
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
     }
 
@@ -140,7 +177,7 @@ public class PostulacionService {
      *
      * @throws OperacionNoPermitidaException Si está en un estado final.
      */
-    public Postulacion obtenerParaCambiarEstado(Usuario sesion, long id) throws SQLException {
+    public Postulacion obtenerParaCambiarEstado(Usuario sesion, long id) {
         Postulacion p = obtenerDetalle(sesion, id);
         if (p.getEstado().esFinal()) {
             throw new OperacionNoPermitidaException(MSG_ESTADO_FINAL);
@@ -155,15 +192,19 @@ public class PostulacionService {
      * @throws OperacionNoPermitidaException Si el estado es final, la transición no está
      *                                       permitida o el estado cambió en otra sesión.
      */
-    public void cambiarEstado(Usuario sesion, long id, EstadoPostulacion nuevo) throws SQLException {
-        Postulacion p = obtenerParaCambiarEstado(sesion, id);
-        EstadoPostulacion actual = p.getEstado();
-        if (!actual.transicionesManuales().contains(nuevo)) {
-            throw new OperacionNoPermitidaException("Opción inválida.");
-        }
-        if (!proxy.cambiarEstado(sesion, id, actual, nuevo)) {
-            throw new OperacionNoPermitidaException(
-                    "El estado de la postulación cambió mientras se editaba. Volvé a intentarlo.");
+    public void cambiarEstado(Usuario sesion, long id, EstadoPostulacion nuevo) {
+        try {
+            Postulacion p = obtenerParaCambiarEstado(sesion, id);
+            EstadoPostulacion actual = p.getEstado();
+            if (!actual.transicionesManuales().contains(nuevo)) {
+                throw new OperacionNoPermitidaException("Opción inválida.");
+            }
+            if (!proxy.cambiarEstado(sesion, id, actual, nuevo)) {
+                throw new OperacionNoPermitidaException(
+                        "El estado de la postulación cambió mientras se editaba. Volvé a intentarlo.");
+            }
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
     }
 

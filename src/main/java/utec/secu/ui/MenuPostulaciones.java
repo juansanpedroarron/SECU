@@ -2,6 +2,7 @@ package utec.secu.ui;
 
 import utec.secu.excepciones.AccesoDenegadoException;
 import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.ErrorDeDatosException;
 import utec.secu.excepciones.OperacionNoPermitidaException;
 import utec.secu.modelo.EstadoPostulacion;
 import utec.secu.modelo.FiltroPostulacion;
@@ -9,7 +10,6 @@ import utec.secu.modelo.Postulacion;
 import utec.secu.modelo.Usuario;
 import utec.secu.servicio.PostulacionService;
 
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -69,10 +69,9 @@ public class MenuPostulaciones extends MenuBase {
                     case "8": enSubmenu = false; break;
                     default: System.out.println("Opción inválida.");
                 }
-            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException ex) {
+            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException
+                     | ErrorDeDatosException ex) {
                 System.out.println(ex.getMessage());
-            } catch (SQLException ex) {
-                System.out.println(MSG_ERROR_BASE + ex.getMessage());
             }
         }
     }
@@ -114,21 +113,20 @@ public class MenuPostulaciones extends MenuBase {
                     case "10": enSubmenu = false; break;
                     default: System.out.println("Opción inválida.");
                 }
-            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException ex) {
+            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException
+                     | ErrorDeDatosException ex) {
                 System.out.println(ex.getMessage());
-            } catch (SQLException ex) {
-                System.out.println(MSG_ERROR_BASE + ex.getMessage());
             }
         }
     }
 
-    private void buscarPorTexto(FiltroPostulacion filtro, String etiqueta) throws SQLException {
+    private void buscarPorTexto(FiltroPostulacion filtro, String etiqueta) {
         System.out.print(etiqueta + ": ");
         String valor = sc.nextLine();
         imprimirListado(servicio.buscar(sesion, filtro, valor));
     }
 
-    private void buscarPorEstado() throws SQLException {
+    private void buscarPorEstado() {
         EstadoPostulacion[] estados = EstadoPostulacion.values();
         while (true) {
             System.out.println("Estado:");
@@ -145,7 +143,7 @@ public class MenuPostulaciones extends MenuBase {
         }
     }
 
-    private void buscarPorRango() throws SQLException {
+    private void buscarPorRango() {
         while (true) {
             LocalDate inicio = pedirFecha("Fecha de inicio (dd/mm/aaaa): ");
             LocalDate fin = pedirFecha("Fecha de fin (dd/mm/aaaa): ");
@@ -181,7 +179,7 @@ public class MenuPostulaciones extends MenuBase {
     // 2. VER DETALLE
     // =========================================================================
 
-    private void verDetalle() throws SQLException {
+    private void verDetalle() {
         Postulacion p = servicio.obtenerDetalle(sesion, pedirId());
         System.out.println("\n--- Postulación " + p.getIdPostulacion() + " ---");
         System.out.println("Postulante:         " + p.getNombreCompletoPostulante() + " ("
@@ -217,7 +215,7 @@ public class MenuPostulaciones extends MenuBase {
     // 3. MODIFICAR DATOS
     // =========================================================================
 
-    private void modificar() throws SQLException {
+    private void modificar() {
         Postulacion p = servicio.obtenerParaModificar(sesion, pedirId());
         System.out.println("\n--- Modificar postulación " + p.getIdPostulacion() + " ---");
         System.out.println("(Presioná Enter para conservar el valor actual)");
@@ -258,7 +256,7 @@ public class MenuPostulaciones extends MenuBase {
     // 4. CAMBIAR ESTADO
     // =========================================================================
 
-    private void cambiarEstado() throws SQLException {
+    private void cambiarEstado() {
         Postulacion p = servicio.obtenerParaCambiarEstado(sesion, pedirId());
         List<EstadoPostulacion> opciones = p.getEstado().transicionesManuales();
         System.out.println("Estado actual: " + p.getEstado().getEtiqueta());

@@ -2,10 +2,10 @@ package utec.secu.ui;
 
 import utec.secu.excepciones.AccesoDenegadoException;
 import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.ErrorDeDatosException;
 import utec.secu.modelo.Usuario;
 import utec.secu.servicio.UsuarioService;
 
-import java.sql.SQLException;
 import java.util.Scanner;
 
 /**
@@ -81,10 +81,8 @@ public class MenuPrincipal extends MenuBase {
             UsuarioService.validarConfirmacion(nueva, leer("Confirmar contraseña: "));
             servicio.cambiarContrasenia(sesion, nueva);
             System.out.println("¡Contraseña actualizada con éxito!");
-        } catch (AccesoDenegadoException | DatoInvalidoException ex) {
+        } catch (AccesoDenegadoException | DatoInvalidoException | ErrorDeDatosException ex) {
             System.out.println(ex.getMessage());
-        } catch (SQLException ex) {
-            System.out.println(MSG_ERROR_BASE + ex.getMessage());
         }
     }
 }

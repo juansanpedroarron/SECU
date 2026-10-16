@@ -1,6 +1,7 @@
 package utec.secu.servicio;
 
 import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.ErrorDeDatosException;
 import utec.secu.excepciones.OperacionNoPermitidaException;
 import utec.secu.modelo.Usuario;
 import utec.secu.seguridad.SeguridadProxy;
@@ -16,6 +17,10 @@ import java.util.regex.Pattern;
  * negocio (formato de cada dato, duplicados, estados, política de contraseñas) antes de
  * delegar en {@link SeguridadProxy}, y envía por correo simulado las contraseñas
  * temporales, que nunca se muestran en consola.
+ * </p>
+ * <p>
+ * Si falla la base de datos, cada método atrapa la {@code SQLException} del Proxy y lanza
+ * {@link ErrorDeDatosException}: la consola no depende de JDBC.
  * </p>
  *
  * @author Grupo 10 - ANGLO Deploy
@@ -73,22 +78,34 @@ public class UsuarioService {
      * @return El usuario autenticado, o {@code null} si las credenciales no son válidas o está Inactivo.
      * @throws DatoInvalidoException Si falta el correo o la contraseña.
      */
-    public Usuario autenticar(String correo, String contrasenia) throws SQLException {
-        if (correo == null || correo.isBlank() || contrasenia == null || contrasenia.isBlank()) {
-            throw new DatoInvalidoException(MSG_OBLIGATORIOS);
+    public Usuario autenticar(String correo, String contrasenia) {
+        try {
+            if (correo == null || correo.isBlank() || contrasenia == null || contrasenia.isBlank()) {
+                throw new DatoInvalidoException(MSG_OBLIGATORIOS);
+            }
+            return seguridadProxy.autenticar(correo.trim(), contrasenia);
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
-        return seguridadProxy.autenticar(correo.trim(), contrasenia);
     }
 
     /** @return {@code true} si la contraseña indicada es la vigente del usuario en sesión. */
-    public boolean verificarContraseniaActual(Usuario sesion, String actual) throws SQLException {
-        return actual != null && !actual.isEmpty() && seguridadProxy.autenticar(sesion.getCorreo(), actual) != null;
+    public boolean verificarContraseniaActual(Usuario sesion, String actual) {
+        try {
+            return actual != null && !actual.isEmpty() && seguridadProxy.autenticar(sesion.getCorreo(), actual) != null;
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
+        }
     }
 
     /** Cambia la contraseña del usuario en sesión, aplicando la política de contraseñas. */
-    public void cambiarContrasenia(Usuario sesion, String nueva) throws SQLException {
-        validarNuevaContrasenia(nueva);
-        seguridadProxy.cambiarContrasenia(sesion, nueva);
+    public void cambiarContrasenia(Usuario sesion, String nueva) {
+        try {
+            validarNuevaContrasenia(nueva);
+            seguridadProxy.cambiarContrasenia(sesion, nueva);
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
+        }
     }
 
     /**
@@ -96,13 +113,17 @@ public class UsuarioService {
      * temporal sobre la anterior y la envía por correo. Si no lo es, no hace nada: la consola
      * muestra siempre el mismo mensaje, para no revelar qué correos existen.
      */
-    public void recuperarContrasenia(String correo) throws SQLException {
-        if (correo == null || correo.isBlank()) {
-            return;
-        }
-        String temporal = seguridadProxy.recuperarContrasenia(correo.trim());
-        if (temporal != null) {
-            enviarContraseniaTemporal(correo.trim(), temporal, "Pediste recuperar tu contraseña de SECU.");
+    public void recuperarContrasenia(String correo) {
+        try {
+            if (correo == null || correo.isBlank()) {
+                return;
+            }
+            String temporal = seguridadProxy.recuperarContrasenia(correo.trim());
+            if (temporal != null) {
+                enviarContraseniaTemporal(correo.trim(), temporal, "Pediste recuperar tu contraseña de SECU.");
+            }
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
     }
 
@@ -110,26 +131,38 @@ public class UsuarioService {
     // 2. GESTIÓN DE USUARIOS (CU03)
     // =========================================================================
 
-    public List<Usuario> listarTodosLosUsuarios(Usuario sesion) throws SQLException {
-        return seguridadProxy.listarTodosLosUsuarios(sesion);
+    public List<Usuario> listarTodosLosUsuarios(Usuario sesion) {
+        try {
+            return seguridadProxy.listarTodosLosUsuarios(sesion);
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
+        }
     }
 
     /**
      * @return El usuario con esa cédula.
      * @throws DatoInvalidoException Si no existe.
      */
-    public Usuario obtenerUsuario(Usuario sesion, String ci) throws SQLException {
-        Usuario u = seguridadProxy.buscarPorCi(sesion, ci == null ? "" : ci.trim());
-        if (u == null) {
-            throw new DatoInvalidoException(MSG_NO_EXISTE);
+    public Usuario obtenerUsuario(Usuario sesion, String ci) {
+        try {
+            Usuario u = seguridadProxy.buscarPorCi(sesion, ci == null ? "" : ci.trim());
+            if (u == null) {
+                throw new DatoInvalidoException(MSG_NO_EXISTE);
+            }
+            return u;
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
-        return u;
     }
 
     /** @throws DatoInvalidoException Si ya hay un usuario con esa cédula. */
-    public void verificarCedulaDisponible(Usuario sesion, String ci) throws SQLException {
-        if (seguridadProxy.existeCi(sesion, ci)) {
-            throw new DatoInvalidoException(MSG_CEDULA_DUPLICADA);
+    public void verificarCedulaDisponible(Usuario sesion, String ci) {
+        try {
+            if (seguridadProxy.existeCi(sesion, ci)) {
+                throw new DatoInvalidoException(MSG_CEDULA_DUPLICADA);
+            }
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
     }
 
@@ -137,9 +170,13 @@ public class UsuarioService {
      * @param ciPropia Cédula del usuario que se modifica, o {@code null} en un alta.
      * @throws DatoInvalidoException Si otro usuario ya tiene ese correo.
      */
-    public void verificarCorreoDisponible(Usuario sesion, String correo, String ciPropia) throws SQLException {
-        if (seguridadProxy.existeCorreo(sesion, correo, ciPropia)) {
-            throw new DatoInvalidoException(MSG_CORREO_DUPLICADO);
+    public void verificarCorreoDisponible(Usuario sesion, String correo, String ciPropia) {
+        try {
+            if (seguridadProxy.existeCorreo(sesion, correo, ciPropia)) {
+                throw new DatoInvalidoException(MSG_CORREO_DUPLICADO);
+            }
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
     }
 
@@ -148,80 +185,100 @@ public class UsuarioService {
      *
      * @return {@code true} si se envió la contraseña temporal (usuario Activo).
      */
-    public boolean crearUsuario(Usuario sesion, Usuario nuevo) throws SQLException {
-        validarDatosPersonales(nuevo);
-        if (!validarCedula(nuevo.getCi()).equals(nuevo.getCi())) {
-            throw new DatoInvalidoException(MSG_CEDULA);   // la cédula llega sin espacios ni puntos
-        }
-        if (!NACIONALIDADES.contains(nuevo.getNacionalidad())) {
-            throw new DatoInvalidoException(MSG_NACIONALIDAD);
-        }
-        if (!ROLES.contains(nuevo.getRol())) {
-            throw new DatoInvalidoException(MSG_ROL);
-        }
-        if (!ESTADOS.contains(nuevo.getEstado())) {
-            throw new DatoInvalidoException(MSG_ESTADO);
-        }
-        verificarCedulaDisponible(sesion, nuevo.getCi());
-        verificarCorreoDisponible(sesion, nuevo.getCorreo(), null);
+    public boolean crearUsuario(Usuario sesion, Usuario nuevo) {
+        try {
+            validarDatosPersonales(nuevo);
+            if (!validarCedula(nuevo.getCi()).equals(nuevo.getCi())) {
+                throw new DatoInvalidoException(MSG_CEDULA);   // la cédula llega sin espacios ni puntos
+            }
+            if (!NACIONALIDADES.contains(nuevo.getNacionalidad())) {
+                throw new DatoInvalidoException(MSG_NACIONALIDAD);
+            }
+            if (!ROLES.contains(nuevo.getRol())) {
+                throw new DatoInvalidoException(MSG_ROL);
+            }
+            if (!ESTADOS.contains(nuevo.getEstado())) {
+                throw new DatoInvalidoException(MSG_ESTADO);
+            }
+            verificarCedulaDisponible(sesion, nuevo.getCi());
+            verificarCorreoDisponible(sesion, nuevo.getCorreo(), null);
 
-        String temporal = seguridadProxy.crearUsuario(sesion, nuevo);
-        if (temporal == null) {
-            return false;
+            String temporal = seguridadProxy.crearUsuario(sesion, nuevo);
+            if (temporal == null) {
+                return false;
+            }
+            enviarContraseniaTemporal(nuevo.getCorreo(), temporal, "Se creó tu usuario en SECU.");
+            return true;
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
-        enviarContraseniaTemporal(nuevo.getCorreo(), temporal, "Se creó tu usuario en SECU.");
-        return true;
     }
 
     /**
      * Modifica los datos de un usuario existente. La cédula no se modifica y el estado
      * se cambia solo con la baja o la reactivación.
      */
-    public void modificarUsuario(Usuario sesion, Usuario datos) throws SQLException {
-        Usuario actual = obtenerUsuario(sesion, datos.getCi());
-        validarDatosPersonales(datos);
-        if (!NACIONALIDADES.contains(datos.getNacionalidad())
-                && !datos.getNacionalidad().equals(actual.getNacionalidad())) {
-            throw new DatoInvalidoException(MSG_NACIONALIDAD);
-        }
-        if (!ROLES.contains(datos.getRol())) {
-            throw new DatoInvalidoException(MSG_ROL);
-        }
-        verificarCorreoDisponible(sesion, datos.getCorreo(), datos.getCi());
-        if (!seguridadProxy.modificarUsuario(sesion, datos)) {
-            throw new DatoInvalidoException(MSG_NO_EXISTE);
+    public void modificarUsuario(Usuario sesion, Usuario datos) {
+        try {
+            Usuario actual = obtenerUsuario(sesion, datos.getCi());
+            validarDatosPersonales(datos);
+            if (!NACIONALIDADES.contains(datos.getNacionalidad())
+                    && !datos.getNacionalidad().equals(actual.getNacionalidad())) {
+                throw new DatoInvalidoException(MSG_NACIONALIDAD);
+            }
+            if (!ROLES.contains(datos.getRol())) {
+                throw new DatoInvalidoException(MSG_ROL);
+            }
+            verificarCorreoDisponible(sesion, datos.getCorreo(), datos.getCi());
+            if (!seguridadProxy.modificarUsuario(sesion, datos)) {
+                throw new DatoInvalidoException(MSG_NO_EXISTE);
+            }
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
     }
 
     /** Genera una contraseña temporal para un usuario Activo y se la envía por correo. */
-    public void restablecerContrasenia(Usuario sesion, String ci) throws SQLException {
-        Usuario u = obtenerUsuario(sesion, ci);
-        verificarPuedeRestablecer(u);
-        String temporal = seguridadProxy.restablecerContrasenia(sesion, u.getCi());
-        if (temporal == null) {
-            throw new OperacionNoPermitidaException("Solo se puede restablecer la contraseña de un usuario activo.");
+    public void restablecerContrasenia(Usuario sesion, String ci) {
+        try {
+            Usuario u = obtenerUsuario(sesion, ci);
+            verificarPuedeRestablecer(u);
+            String temporal = seguridadProxy.restablecerContrasenia(sesion, u.getCi());
+            if (temporal == null) {
+                throw new OperacionNoPermitidaException("Solo se puede restablecer la contraseña de un usuario activo.");
+            }
+            enviarContraseniaTemporal(u.getCorreo(), temporal, "Se restableció tu contraseña de SECU.");
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
-        enviarContraseniaTemporal(u.getCorreo(), temporal, "Se restableció tu contraseña de SECU.");
     }
 
     /** Baja lógica: pasa un usuario Activo a Inactivo. */
-    public void darDeBaja(Usuario sesion, String ci) throws SQLException {
-        Usuario u = obtenerUsuario(sesion, ci);
-        verificarPuedeDarDeBaja(u);
-        if (!seguridadProxy.darDeBajaUsuario(sesion, u.getCi())) {
-            throw new OperacionNoPermitidaException("Solo se puede dar de baja a un usuario activo.");
+    public void darDeBaja(Usuario sesion, String ci) {
+        try {
+            Usuario u = obtenerUsuario(sesion, ci);
+            verificarPuedeDarDeBaja(u);
+            if (!seguridadProxy.darDeBajaUsuario(sesion, u.getCi())) {
+                throw new OperacionNoPermitidaException("Solo se puede dar de baja a un usuario activo.");
+            }
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
     }
 
     /** Pasa un usuario Inactivo a Activo y le envía una contraseña temporal nueva. */
-    public void reactivar(Usuario sesion, String ci) throws SQLException {
-        Usuario u = obtenerUsuario(sesion, ci);
-        verificarPuedeReactivar(u);
-        String temporal = seguridadProxy.reactivarUsuario(sesion, u.getCi());
-        if (temporal == null) {
-            throw new OperacionNoPermitidaException("Solo se puede reactivar a un usuario inactivo.");
+    public void reactivar(Usuario sesion, String ci) {
+        try {
+            Usuario u = obtenerUsuario(sesion, ci);
+            verificarPuedeReactivar(u);
+            String temporal = seguridadProxy.reactivarUsuario(sesion, u.getCi());
+            if (temporal == null) {
+                throw new OperacionNoPermitidaException("Solo se puede reactivar a un usuario inactivo.");
+            }
+            enviarContraseniaTemporal(u.getCorreo(), temporal, "Se reactivó tu usuario de SECU.");
+        } catch (SQLException e) {
+            throw new ErrorDeDatosException(e);
         }
-        enviarContraseniaTemporal(u.getCorreo(), temporal, "Se reactivó tu usuario de SECU.");
     }
 
     /** @throws OperacionNoPermitidaException Si el usuario no está Activo. */

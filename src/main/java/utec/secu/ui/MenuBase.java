@@ -14,9 +14,6 @@ import java.util.Scanner;
  */
 public abstract class MenuBase {
 
-    /** Mensaje que se muestra cuando falla la base de datos; se le agrega el detalle del error. */
-    protected static final String MSG_ERROR_BASE = "No se pudo completar la operación con la base de datos: ";
-
     protected final Scanner sc;
     protected final Usuario sesion;
 

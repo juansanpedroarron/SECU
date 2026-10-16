@@ -31,8 +31,8 @@ La solución sustituye circuitos administrativos dispersos mediante una arquitec
 
 ## 3. Módulos Desarrollados y Alcance
 
-### Módulos Implementados en la Etapa 2 (Nivel Esperado: 3 Módulos Funcionales)
-El sistema cuenta con **3 módulos asignados completamente desarrollados, integrados y operativos por consola Java**, cumpliendo con el nivel esperado de la pauta docente:
+### Módulos Implementados en la Etapa 2
+El sistema cuenta con **3 módulos asignados desarrollados, integrados y operativos por consola Java**:
 
 1. **CU01 — Autenticación, Gestión de Sesión y Control de Acceso:**
    * Inicio de sesión interactivo por consola mediante correo institucional y contraseña.
@@ -46,7 +46,7 @@ El sistema cuenta con **3 módulos asignados completamente desarrollados, integr
    * Alta de nuevos usuarios (`Administrador` o `Evaluador externo`) con generación automática de contraseñas temporales aleatorias de 8 caracteres.
    * Envío desacoplado de credenciales temporales a la bandeja simulada local (`correos_simulados/bandeja_salida.txt`), sin exponer jamás contraseñas en consola ni en logs.
    * Validaciones de negocio en capa de servicio: formato y longitud de nombres/apellidos (2 a 50 caracteres), algoritmo de validación de dígito verificador de cédula de identidad uruguaya, formato de correo y control estricto de unicidad de CI y correo institucional en base de datos.
-   * **Flujo interactivo con confirmación tras error (`s/n`):** Ante datos inválidos, el sistema consulta `¿Desea intentar nuevamente? (s/n):`, permitiendo cancelar limpiamente la operación mediante `OperacionNoPermitidaException` y evitando bucles indefinidos en consola (resolución definitiva de incidencias Mantis **#0044247** y **#0044248**).
+   * **Reintento del dato inválido:** ante un dato inválido, el sistema muestra qué regla no se cumple y vuelve a pedir solo ese dato, sin perder los ya ingresados.
    * Consulta tabular de usuarios en consola con columnas alineadas.
    * Inactivación lógica (baja) y reactivación/restablecimiento de credenciales temporales.
 
@@ -68,15 +68,15 @@ El sistema cuenta con **3 módulos asignados completamente desarrollados, integr
 
 ## 4. Patrones de Diseño Implementados
 
-En estricto cumplimiento con las pautas de Programación (2026), todos los patrones de diseño resuelven necesidades arquitecturales reales de la aplicación:
+Cada patrón resuelve una necesidad concreta de la aplicación:
 
 | Patrón | Tipo / Clasificación | Clases Participantes | Ubicación / Paquete | Problema que Resuelve en SECU |
 | :--- | :--- | :--- | :--- | :--- |
-| **Singleton** | Creacional *(Mínimo requerido)* | `ConexionBD` | `utec.secu.conexion` | Garantiza una **única instancia activa de conexión JDBC** compartida a PostgreSQL para toda la sesión del programa, evitando la sobrecarga de abrir y cerrar conexiones físicas por cada consulta SQL. |
-| **Factory Method** | Creacional *(Mínimo requerido)* | `PerfilUsuarioFactory`, `PerfilUsuarioDAO` (Interfaz), `AdministradorDAO`, `EvaluadorExternoDAO` | `utec.secu.factory` y `utec.secu.dao` | Encapsula y desacopla la instanciación de los DAOs de perfiles especializados (`administradores` o `eval_externos`) según el rol del usuario durante el alta o modificación, sin acoplar `UsuarioDAO` a clases concretas. |
-| **Proxy** | Estructural *(Nivel esperado)* | `ProxyBase` (Abstracta), `SeguridadProxy`, `PostulacionProxy` | `utec.secu.seguridad` | Actúa como barrera intermedia de seguridad frente a los DAOs (`UsuarioDAO` y `PostulacionDAO`). Verifica que exista sesión activa, que el usuario esté activo y que posea rol `Administrador` antes de delegar la operación. Lanza `AccesoDenegadoException` ante accesos no autorizados. |
-| **Facade (Fachada)** | Estructural *(Supera expectativas)* | `UsuarioService`, `PostulacionService` | `utec.secu.servicio` | Proporciona una **interfaz unificada y de alto nivel a los menús de consola (`ui`)**, coordinando validaciones de negocio, seguridad (Proxies), persistencia transaccional (DAOs) y servicios auxiliares (Correo). |
-| **DAO (Data Access Object)** | Arquitectura de Persistencia | `UsuarioDAO`, `PostulacionDAO`, `AdministradorDAO`, `EvaluadorExternoDAO` | `utec.secu.dao` | Encapsula y centraliza todas las sentencias SQL parametrizadas (`PreparedStatement`), aislando la base de datos relacional de la lógica de negocio y presentación. |
+| **Singleton** | Creacional | `ConexionBD` | `utec.secu.conexion` | Garantiza una **única instancia activa de conexión JDBC** compartida a PostgreSQL para toda la sesión del programa, evitando la sobrecarga de abrir y cerrar conexiones físicas por cada consulta SQL. |
+| **Factory Method** | Creacional | `PerfilUsuarioFactory`, `PerfilUsuarioDAO` (Interfaz), `AdministradorDAO`, `EvaluadorExternoDAO` | `utec.secu.factory` y `utec.secu.dao` | Encapsula y desacopla la instanciación de los DAOs de perfiles especializados (`administradores` o `eval_externos`) según el rol del usuario durante el alta o modificación, sin acoplar `UsuarioDAO` a clases concretas. |
+| **Proxy** | Estructural | `ProxyBase` (Abstracta), `SeguridadProxy`, `PostulacionProxy` | `utec.secu.seguridad` | Actúa como barrera intermedia de seguridad frente a los DAOs (`UsuarioDAO` y `PostulacionDAO`). Verifica que exista sesión activa, que el usuario esté activo y que posea rol `Administrador` antes de delegar la operación. Lanza `AccesoDenegadoException` ante accesos no autorizados. |
+| **Facade (Fachada)** | Estructural | `UsuarioService`, `PostulacionService` | `utec.secu.servicio` | Proporciona una **interfaz unificada y de alto nivel a los menús de consola (`ui`)**, coordinando validaciones de negocio, seguridad (Proxies), persistencia transaccional (DAOs) y servicios auxiliares (Correo). Además traduce los errores de la base (`SQLException`) a `ErrorDeDatosException`, así la consola no depende de JDBC. |
+| **DAO (Data Access Object)** | Arquitectura de Persistencia | `UsuarioDAO`, `PostulacionDAO`, `AdministradorDAO`, `EvaluadorExternoDAO` | `utec.secu.dao` | Encapsula y centraliza todas las sentencias SQL parametrizadas (`PreparedStatement`), incluidas las condiciones de los filtros de búsqueda de CU07, aislando la base de datos relacional de la lógica de negocio y presentación. |
 
 ---
 
@@ -92,7 +92,7 @@ En cumplimiento de las especificaciones de la cátedra de Programación (2026):
 
 ---
 
-## 6. Estructura de Paquetes del Proyecto (26 Clases)
+## 6. Estructura de Paquetes del Proyecto (28 Clases)
 
 El código fuente se organiza bajo la convención estándar de Maven en `src/main/java/utec/secu/`:
 
@@ -109,11 +109,13 @@ src/main/java/utec/secu/
 ├── excepciones/
 │   ├── AccesoDenegadoException.java            # Control de acceso y sesiones (lanzada por Proxies)
 │   ├── DatoInvalidoException.java              # Validación de entradas y reglas de negocio
-│   └── OperacionNoPermitidaException.java      # Transiciones inválidas o cancelaciones de flujo
+│   ├── ErrorDeDatosException.java              # Falla de la base, traducida por los servicios (sin SQLException en ui)
+│   └── OperacionNoPermitidaException.java      # Operaciones que el estado actual de los datos no permite
 ├── factory/
 │   └── PerfilUsuarioFactory.java               # Factory Method para instanciar DAOs de perfiles
 ├── modelo/
 │   ├── EstadoPostulacion.java                  # Enum con estados y transiciones permitidas (CU07)
+│   ├── FiltroPostulacion.java                  # Enum con los filtros de búsqueda de CU07 (sin SQL)
 │   ├── Postulacion.java                        # Entidad del dominio de postulación
 │   └── Usuario.java                            # Entidad del dominio de usuario
 ├── seguridad/

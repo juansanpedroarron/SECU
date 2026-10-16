@@ -2,11 +2,11 @@ package utec.secu.ui;
 
 import utec.secu.excepciones.AccesoDenegadoException;
 import utec.secu.excepciones.DatoInvalidoException;
+import utec.secu.excepciones.ErrorDeDatosException;
 import utec.secu.excepciones.OperacionNoPermitidaException;
 import utec.secu.modelo.Usuario;
 import utec.secu.servicio.UsuarioService;
 
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
 
@@ -64,15 +64,14 @@ public class MenuUsuarios extends MenuBase {
                     case "7": enSubmenu = false; break;
                     default: System.out.println("Opción inválida.");
                 }
-            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException ex) {
+            } catch (AccesoDenegadoException | DatoInvalidoException | OperacionNoPermitidaException
+                     | ErrorDeDatosException ex) {
                 System.out.println(ex.getMessage());
-            } catch (SQLException ex) {
-                System.out.println(MSG_ERROR_BASE + ex.getMessage());
             }
         }
     }
 
-    private void listar() throws SQLException {
+    private void listar() {
         List<Usuario> usuarios = servicio.listarTodosLosUsuarios(sesion);
         if (usuarios.isEmpty()) {
             System.out.println("No hay usuarios registrados.");
@@ -86,7 +85,7 @@ public class MenuUsuarios extends MenuBase {
         }
     }
 
-    private void crear() throws SQLException {
+    private void crear() {
         System.out.println("\n--- Nuevo usuario ---");
         ciEnEdicion = null;
         String nombre = pedirDato("Nombre: ", "nombre", null);
@@ -113,7 +112,7 @@ public class MenuUsuarios extends MenuBase {
         }
     }
 
-    private void modificar() throws SQLException {
+    private void modificar() {
         listar();
         Usuario actual = servicio.obtenerUsuario(sesion, leer("\nCédula: "));
         ciEnEdicion = actual.getCi();
@@ -143,7 +142,7 @@ public class MenuUsuarios extends MenuBase {
         System.out.println("Usuario modificado correctamente.");
     }
 
-    private void restablecer() throws SQLException {
+    private void restablecer() {
         listar();
         Usuario u = servicio.obtenerUsuario(sesion, leer("\nCédula: "));
         UsuarioService.verificarPuedeRestablecer(u);
@@ -151,7 +150,7 @@ public class MenuUsuarios extends MenuBase {
         System.out.println("Contraseña restablecida. Se envió la contraseña temporal al correo registrado.");
     }
 
-    private void darDeBaja() throws SQLException {
+    private void darDeBaja() {
         listar();
         Usuario u = servicio.obtenerUsuario(sesion, leer("\nCédula: "));
         UsuarioService.verificarPuedeDarDeBaja(u);
@@ -163,7 +162,7 @@ public class MenuUsuarios extends MenuBase {
         System.out.println("Usuario dado de baja correctamente.");
     }
 
-    private void reactivar() throws SQLException {
+    private void reactivar() {
         listar();
         Usuario u = servicio.obtenerUsuario(sesion, leer("\nCédula: "));
         UsuarioService.verificarPuedeReactivar(u);
@@ -190,7 +189,7 @@ public class MenuUsuarios extends MenuBase {
      * @param actual  Valor actual al modificar (Enter lo conserva), o null en un alta.
      * @return El dato válido.
      */
-    private String pedirDato(String mensaje, String campo, String actual) throws SQLException {
+    private String pedirDato(String mensaje, String campo, String actual) {
         while (true) {
             String valor = leer(mensaje);
             if (actual != null && valor.isBlank()) {
