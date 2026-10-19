@@ -3,4 +3,4 @@ target/
 out/
 correos_simulados/
 propios/
-fetch/
+fetch
