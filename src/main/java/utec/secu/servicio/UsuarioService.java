@@ -307,7 +307,7 @@ public class UsuarioService {
     // =========================================================================
 
     public static void validarNuevaContrasenia(String nueva) {
-        if (nueva == null || nueva.length() < 6) {
+        if (nueva == null || nueva.isBlank() || nueva.length() < 6) {
             throw new DatoInvalidoException(MSG_MINIMO_CLAVE);
         }
     }
