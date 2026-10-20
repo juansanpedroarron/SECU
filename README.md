@@ -37,8 +37,7 @@ El sistema cuenta con **3 módulos asignados desarrollados, integrados y operati
 1. **CU01 — Autenticación, Gestión de Sesión y Control de Acceso:**
    * Inicio de sesión interactivo por consola mediante correo institucional y contraseña.
    * Verificación de credenciales protegidas con algoritmo propio/hash y validación de estado activo (`Activo` vs. `Inactivo`).
-   * Bloqueo preventivo de seguridad tras registrar 3 intentos fallidos consecutivos de ingreso.
-   * Detección del flag `requiere_cambio_clave = TRUE` y redirección forzosa al flujo de cambio obligatorio de contraseña en el primer ingreso.
+   * Detección del flag `req_cam_clave = TRUE` y redirección forzosa al flujo de cambio obligatorio de contraseña en el primer ingreso.
    * Flujo de cambio voluntario de clave desde el menú principal (cada usuario gestiona exclusivamente su propia contraseña).
    * Despliegue dinámico de opciones del menú principal según el rol autenticado (`Administrador` vs. `Evaluador externo`).
 
@@ -199,8 +198,8 @@ Si se utiliza una instalación nativa de PostgreSQL sin Docker, ejecutar en DBea
 
 | Rol | Correo Electrónico | Contraseña Inicial | Comportamiento en Consola |
 | :--- | :--- | :--- | :--- |
-| **Administrador** | `admin@secu.edu.uy` | `Proyecto2026!` | Acceso completo a CU03 (Usuarios) y CU07 (Postulaciones). Ingreso directo sin cambio forzado (`requiere_cambio_clave = FALSE`). |
-| **Usuario Nuevo (Alta CU03)** | *(Correo asignado)* | *(Clave temporal de 8 caracteres)* | Acceso inicial forzado a cambio de contraseña (`requiere_cambio_clave = TRUE`). La clave temporal se consulta en `correos_simulados/bandeja_salida.txt`. |
+| **Administrador** | `admin@secu.edu.uy` | `Proyecto2026!` | Acceso completo a CU03 (Usuarios) y CU07 (Postulaciones). Ingreso directo sin cambio forzado (`req_cam_clave = FALSE`). |
+| **Usuario Nuevo (Alta CU03)** | *(Correo asignado)* | *(Clave temporal de 8 caracteres)* | Acceso inicial forzado a cambio de contraseña (`req_cam_clave = TRUE`). La clave temporal se consulta en `correos_simulados/bandeja_salida.txt`. |
 
 ---
 
