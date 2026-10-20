@@ -23,7 +23,7 @@ La solución sustituye circuitos administrativos dispersos mediante una arquitec
 | **Facundo Fernández** | Analista de Calidad de Software (QA) | Ejecución en TestLink, diseño de casos y reporte en Mantis |
 
 * **Tutores por Área (UTEC):**
-  * **Tutor de Grupo y Testing:** Rosario Posse
+  * **Tutor de Grupo y Testing:** Maria Pilar Albacete
   * **Tutor de Base de Datos:** Sergio Baudine
   * **Tutor de Programación:** Juan Maccio
 
