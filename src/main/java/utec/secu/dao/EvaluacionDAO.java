@@ -86,8 +86,10 @@ public class EvaluacionDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     int puntaje = rs.getInt("puntaje");
+                    // wasNull() mira la última columna leída: se pregunta enseguida, antes de leer las demás
+                    Integer valor = rs.wasNull() ? null : puntaje;   // sin puntaje: null, no 0
                     e.getCriterios().add(new Criterio(rs.getInt("id_criterio"), rs.getString("nom_seccion"),
-                            rs.getDouble("peso"), rs.getString("nom_criterio"), rs.wasNull() ? null : puntaje));
+                            rs.getDouble("peso"), rs.getString("nom_criterio"), valor));
                 }
             }
         }
