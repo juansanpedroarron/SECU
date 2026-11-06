@@ -16,11 +16,11 @@ La solución sustituye circuitos administrativos dispersos mediante una arquitec
 
 | Integrante | Rol en el Proyecto | Responsabilidad Principal |
 | :--- | :--- | :--- |
-| **Juan San Pedro** | Desarrollador Java (Líder) | Arquitectura del backend, servicios y persistencia DAO |
-| **Jorge Pedreira** | Desarrollador Java (Apoyo) | Lógica de interfaz de consola, flujos interactivos y menús |
-| **Steven Cecilia** | Especialista en Base de Datos (DBA) | Modelo relacional 3FN, scripts DDL/DML y Docker |
-| **Rocío Cortazzo** | Líder de Proyecto & Coordinación QA | Gestión de entregables, planificación y diseño de pruebas |
-| **Facundo Fernández** | Analista de Calidad de Software (QA) | Ejecución en TestLink, diseño de casos y reporte en Mantis |
+| **Steven Cecilia** | Líder de Proyecto y Base de Datos (DBA) | Coordinación del equipo, el cronograma y las entregas; modelo relacional 3FN, scripts SQL, Docker y respaldo; módulos CU06, CU07, CU08-09, CU11 y CU12 |
+| **Juan San Pedro** | Desarrollador Java | Módulos CU01 y CU03; integración de las ramas en GitLab |
+| **Jorge Pedreira** | Desarrollo e Integración | Estrategia de ReTest y regresión, configuración de TestLink e integración de las ramas en GitLab |
+| **Rocío Cortazzo** | Coordinación de Testing (QA) | Diseño de los casos de prueba, coordinación de los ciclos, plan de pruebas e Informe Final de Pruebas |
+| **Facundo Fernández** | Testing (QA) | Configuración de TestLink, ejecución de los ciclos y registro de defectos en Mantis |
 
 * **Tutores por Área (UTEC):**
   * **Tutor de Grupo y Testing:** María Pilar Albacete
@@ -120,6 +120,7 @@ En cumplimiento de las especificaciones de la cátedra de Programación (2026):
 * **Justificación académica obligatoria:** Este mecanismo se implementa **únicamente con fines académicos** para ejercitar y evaluar el desarrollo de algoritmos propios en Java sin librerías externas que resuelvan completamente el proceso. En un entorno de producción real, este esquema se reemplaza por funciones de derivación criptográficamente seguras como BCrypt o Argon2 con salt aleatorio.
 * **Persistencia segura:** PostgreSQL almacena exclusivamente el valor cifrado en la columna `contrasenia` de la tabla `usuarios`. En ningún caso se persiste texto plano.
 * **Contraseñas con asteriscos:** al escribir una contraseña se muestran asteriscos (librería JLine, dependencia `org.jline:jline` del `pom.xml`). Funciona en una terminal real, como CMD o PowerShell al ejecutar el JAR (sección 8); en la consola Run de IntelliJ se ve lo que se escribe.
+* **Credenciales de la base fuera del código:** el usuario y la contraseña de PostgreSQL se leen de `src/main/resources/application.properties` (sección 7), no están escritos en `ConexionBD`. El archivo se sube al repositorio porque tiene los datos del contenedor local de Docker, los mismos de `docker-compose.yml`; en un entorno real se dejaría fuera de Git o se reemplazaría por variables de entorno.
 * **Confidencialidad de credenciales:** Las contraseñas temporales se escriben exclusivamente en el archivo local `correos_simulados/bandeja_salida.txt` a través de `ServicioCorreo`. La carpeta `correos_simulados/` se encuentra excluida en `.gitignore` para garantizar que las claves no se suban al repositorio remoto de GitLab.
 
 ---
@@ -131,7 +132,7 @@ El código fuente se organiza bajo la convención estándar de Maven en `src/mai
 ```
 src/main/java/utec/secu/
 ├── conexion/
-│   └── ConexionBD.java                         # Singleton: Conexión JDBC compartida a PostgreSQL (se vuelve a abrir si se cortó)
+│   └── ConexionBD.java                         # Singleton: Conexión JDBC compartida a PostgreSQL (datos en application.properties; se vuelve a abrir si se cortó)
 ├── dao/
 │   ├── AdministradorDAO.java                   # DAO específico para perfil Administrador
 │   ├── DocumentoDAO.java                       # DAO de documentos adjuntos y tipos por convocatoria (CU06)
@@ -215,6 +216,8 @@ docker compose up -d
 * **Usuario:** `PROYECTO`
 * **Contraseña:** `Proyecto2026!`
 * **URL JDBC:** `jdbc:postgresql://localhost:5432/secu_db?currentSchema="PROYECTO"`
+
+Estos datos **no están escritos en el código**: están en `src/main/resources/application.properties` (`db.host`, `db.puerto`, `db.nombre`, `db.esquema`, `db.usuario` y `db.contrasena`) y `ConexionBD` los lee al abrir la primera conexión. Son los mismos del contenedor de `docker-compose.yml`: si se cambian allá (o se usa una instalación local con otro usuario o puerto, opción B), hay que cambiarlos también en `application.properties`. Si falta el archivo o alguno de sus datos, la aplicación se detiene con un mensaje que dice qué falta.
 
 #### Opción B: Carga Manual del Script SQL (Instancia Local)
 Si se utiliza una instalación nativa de PostgreSQL sin Docker, ejecutar en DBeaver o pgAdmin sobre la base `secu_db`:
