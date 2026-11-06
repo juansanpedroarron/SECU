@@ -105,17 +105,6 @@ public class EvaluacionProxy extends ProxyBase {
         return e;
     }
 
-    /**
-     * @return Cuántos evaluadores tiene asignados una postulación que el evaluador
-     *         en sesión tiene asignada.
-     * @throws AccesoDenegadoException Si el evaluador no tiene asignada la postulación.
-     */
-    public int contarEvaluadoresDeMiPostulacion(Usuario sesion, long idPostulacion)
-            throws SQLException {
-        buscarMiEvaluacion(sesion, idPostulacion);
-        return evaluacionDAO.listarPorPostulacion(idPostulacion).size();
-    }
-
     /** @throws AccesoDenegadoException Si el evaluador no tiene asignada la postulación. */
     public Postulacion buscarPostulacionAsignada(Usuario sesion, long idPostulacion) throws SQLException {
         buscarMiEvaluacion(sesion, idPostulacion);

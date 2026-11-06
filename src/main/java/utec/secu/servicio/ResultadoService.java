@@ -51,7 +51,7 @@ public class ResultadoService {
     /** Carpeta donde se guardan los reportes, relativa a donde se ejecuta la aplicación. */
     public static final String CARPETA_REPORTES = "reportes";
 
-    public static final String MSG_SIN_POSTULACIONES = "La convocatoria %s no tiene postulaciones.";
+    public static final String MSG_SIN_POSTULACIONES = "La convocatoria no tiene postulaciones.";
     public static final String MSG_SIN_PRELACION =
             "La convocatoria no tiene postulaciones Evaluadas: todavía no hay lista de prelación.";
     public static final String MSG_POSICION = "La posición no es válida: debe ser un número entero de 1 a ";
@@ -103,8 +103,7 @@ public class ResultadoService {
         try {
             List<ResultadoPostulacion> resultados = proxy.listarResultados(sesion, idConvocatoria);
             if (resultados.isEmpty()) {
-                String nombre = proxy.listarConvocatorias(sesion).get(idConvocatoria);
-                throw new OperacionNoPermitidaException(String.format(MSG_SIN_POSTULACIONES, nombre));
+                throw new OperacionNoPermitidaException(MSG_SIN_POSTULACIONES);
             }
             return resultados;
         } catch (SQLException e) {

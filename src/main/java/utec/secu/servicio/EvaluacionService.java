@@ -48,8 +48,6 @@ public class EvaluacionService {
             "Solo se puede registrar el juicio global de una postulación ya evaluada (Evaluada, Aprobada o Rechazada).";
     public static final String MSG_COMPLETADA = "La evaluación ya fue completada y no puede modificarse.";
     public static final String MSG_NO_EVALUABLE = "La postulación ya no admite evaluaciones.";
-    public static final String MSG_FALTA_EVALUADOR =
-            "La postulación todavía no tiene sus dos evaluadores asignados: no se puede evaluar.";
     public static final String MSG_PUNTAJE = "El Puntaje no es válido: debe ser un número entero de 1 a 5.";
     public static final String MSG_FALTAN_CRITERIOS = "No se puede finalizar: faltan criterios por puntuar.";
     public static final String MSG_BORRADOR_VACIO =
@@ -241,18 +239,7 @@ public class EvaluacionService {
         if (estado != EstadoPostulacion.EN_REVISION && estado != EstadoPostulacion.EN_EVALUACION) {
             throw new OperacionNoPermitidaException(MSG_NO_EVALUABLE);
         }
-        if (estado == EstadoPostulacion.EN_REVISION && contarEvaluadores(sesion, idPostulacion) < 2) {
-            throw new OperacionNoPermitidaException(MSG_FALTA_EVALUADOR);
-        }
         return e;
-    }
-
-    private int contarEvaluadores(Usuario sesion, long idPostulacion) {
-        try {
-            return proxy.contarEvaluadoresDeMiPostulacion(sesion, idPostulacion);
-        } catch (SQLException e) {
-            throw new ErrorDeDatosException(e);
-        }
     }
 
     /** @return La evaluación del evaluador en sesión, con los criterios y sus puntajes (solo lectura). */
