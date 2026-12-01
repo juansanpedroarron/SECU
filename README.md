@@ -194,7 +194,7 @@ src/main/java/utec/secu/
 ## 7. Requisitos y Configuración del Entorno
 
 ### Prerrequisitos
-* **Java Development Kit (JDK):** Versión 17 o 21.
+* **Java Development Kit (JDK):** Versión 21 (la que pide la pauta).
 * **Apache Maven:** Versión 3.8 o superior. Descarga las dependencias del `pom.xml`: el driver de PostgreSQL, JLine (contraseñas con asteriscos), Apache POI (planilla de Excel del CU12), Log4j (usado por POI) y, solo para las pruebas, JUnit 5 y Mockito.
 * **Motor de Base de Datos / Contenedor:** Docker Desktop **o** PostgreSQL 16+ instalado localmente.
 
